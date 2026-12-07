@@ -10,6 +10,7 @@
 - **新增 `PUBLISHING.md`**：记录 dshmarket / awesome-dsh-plugin 目录收录规则（一个 YAML 文件、category 取值、1 天仓库年龄门槛、`dsh-plugin` topic、`dsh.bundle` 校验）与 npm 发布步骤（改名、去掉 `private`、官方 registry、发布后核对 `dist-tags.latest` 与 tarball），并给出两条备选路线（GitHub Release 预构建 `.tgz`、自建 index JSON）。
 - **新增 `market/`**：存放可直接投稿到 `awesome-dsh-plugin` 的条目文件 `Yuyuano__dsh-auto-review-ask-user-context.yml`（`category: security`），不进入 npm 包。
 - **README 增补「发布到 npm 与插件市场」小节**（中英双语），指向上述两处。
+- **新增 `publishConfig.registry`**：把发布目标固定为 npm 官方源，避免「本机默认源是淘宝镜像，`npm publish` 发到只读镜像」这一常见坑；`PUBLISHING.md` 补充官方源 / 镜像的关系与手动同步方法。
 
 - **新增完整 CI**：`ci.yml` 拆成「静态检查 + 包自检」「Node 20/22/24 测试矩阵」「打包自检」三段；新增 `scripts/validate.mjs` 零依赖包自检（清单、patch、locale、图标、导入白名单、脱敏），以及 `npm pack --dry-run` 文件清单核对。
 - **新增发布流水线**：`release.yml` 在推送 `v*` 标签时跑测试闸门 → 校验标签与 `package.json` 版本一致 → `npm pack` → 上传 Actions 产物 → 创建 / 补传 GitHub Release 资产。

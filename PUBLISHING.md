@@ -58,18 +58,22 @@ PR 描述建议一句话说明「补的是 Auto review 评审上下文，属于 
 | 发布 | ⏳ 登录后执行（见下） |
 | 发布后验证 | ⏳ `dist-tags.latest` + tarball + 干净 profile 真装一次 |
 
-发布命令（用官方源，不用镜像）：
+发布命令（发布只能到官方源，镜像只读）：
 
 ```sh
+# 登录必须显式带 --registry：登录不走 publishConfig，本机默认源是淘宝镜像
 npm login --registry https://registry.npmjs.org
-npm publish --registry https://registry.npmjs.org     # 无 scope 包无需 --access public
+
+# 发布目标已由 package.json 的 publishConfig.registry 固定为官方源，
+# 仍建议显式带参数，双保险（无 scope 包不需要 --access public）
+npm publish --registry https://registry.npmjs.org
 
 # 发布后核对产物，别只看 npm publish 的提示
 npm view dsh-auto-review-ask-user-context dist-tags.latest dist.tarball --registry https://registry.npmjs.org
 dsh plugin --profile <干净 profile> add dsh-auto-review-ask-user-context
 ```
 
-> 新包名刚发布时可能只有 `0.0.0-stage` 占位、或 tarball 短暂 404；国内镜像还可能长期把占位包当 `latest`，必要时触发同步：`curl -X PUT https://registry.npmmirror.com/dsh-auto-review-ask-user-context/sync`。
+> `registry.npmjs.org` 是 npm **官方源**，`registry.npmmirror.com` 才是淘宝/阿里的**只读镜像**（旧域名 `registry.npm.taobao.org`）。镜像不接收发布，只按约 10 分钟频率从官方源单向同步；所以「上传到镜像」这条路不存在，发布只能发到官方源，镜像随后自动跟上。手动触发镜像同步：<https://npmmirror.com/sync/dsh-auto-review-ask-user-context>，或 `curl -X PUT https://registry.npmmirror.com/dsh-auto-review-ask-user-context/sync`（返回 `{"ok":true,"id":…,"state":"waiting"}`，可用 id 查状态）。
 
 改名会牵动已安装的插件：`package.json.name`、`cordis.patch.yml` 的 `name:`、profile 依赖名三者必须一致。本机已按「移除旧 bundle → 用同一目录重新安装」完成切换；换机器或换 profile 时按同样顺序处理。
 
