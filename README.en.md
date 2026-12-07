@@ -69,6 +69,16 @@ dsh plugin --profile desktop add ./dsh-auto-review-ask-user-context
 A local directory install is linked, so keep the directory in place. The row id is
 `auto-review-ask-user-context`.
 
+**npm (once published)**
+
+```bash
+# Prebuilt install from the registry: no allowBuilds approval step
+dsh plugin --profile desktop add dsh-auto-review-ask-user-context
+```
+
+> The package name `dsh-auto-review-ask-user-context` is ready; see [PUBLISHING.md](PUBLISHING.md) for
+> the publishing state and steps.
+
 > Requirements: a profile that ships the experimental Auto review integration
 > (`@deepseek-ai/dsh-experimental-auto-review`) and a Session whose permission mode is
 > **Auto review**. Otherwise this bundle does nothing and costs nothing.
@@ -79,7 +89,7 @@ Defaults are fine; override the row in the profile's `cordis.patch.yml`:
 
 ```yaml
 - id: auto-review-ask-user-context
-  name: '@local/dsh-auto-review-ask-user-context'
+  name: 'dsh-auto-review-ask-user-context'
   config:
     purpose: auto-review
     toolNames: [ask_user_question]

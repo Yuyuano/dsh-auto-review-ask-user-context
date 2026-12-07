@@ -13,7 +13,7 @@
  * answered call. Nothing else observes the change: the main conversation, the
  * Session log, and the durable tool outcomes are untouched.
  *
- * @module @local/dsh-auto-review-ask-user-context
+ * @module dsh-auto-review-ask-user-context
  */
 
 import { DEFAULT_TOOL_NAMES, carriesQuestionCall, collectAnswers, injectAnswers } from './answers.js'

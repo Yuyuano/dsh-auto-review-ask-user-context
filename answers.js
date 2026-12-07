@@ -14,7 +14,7 @@
  * main conversation, the Session log, and the reviewer's token/caching shape
  * stay as they are apart from the returned message array.
  *
- * @module @local/dsh-auto-review-ask-user-context/answers
+ * @module dsh-auto-review-ask-user-context/answers
  */
 
 /** Tool names whose recorded outcome is a user's answer. */

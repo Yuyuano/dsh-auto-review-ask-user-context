@@ -65,6 +65,15 @@ dsh plugin --profile desktop add ./dsh-auto-review-ask-user-context
 
 安装后插件行 id 为 `auto-review-ask-user-context`，标题显示为「自动审查用户答复」。
 
+**方式三：npm（发布后可用）**
+
+```bash
+# 发布到 npm 之后可直接按包名安装：预构建安装，免 allowBuilds 构建授权
+dsh plugin --profile desktop add dsh-auto-review-ask-user-context
+```
+
+> 包名 `dsh-auto-review-ask-user-context` 已就绪，npm 发布状态与步骤见 [PUBLISHING.md](PUBLISHING.md)。
+
 > 前提：profile 中带有实验性 Auto 审查集成（`@deepseek-ai/dsh-experimental-auto-review`），
 > 且当前会话的权限模式切换为 **Auto review**。否则插件不做任何事，也不会产生任何开销。
 
@@ -74,7 +83,7 @@ dsh plugin --profile desktop add ./dsh-auto-review-ask-user-context
 
 ```yaml
 - id: auto-review-ask-user-context
-  name: '@local/dsh-auto-review-ask-user-context'
+  name: 'dsh-auto-review-ask-user-context'
   config:
     purpose: auto-review
     toolNames: [ask_user_question]

@@ -75,9 +75,10 @@ function importSpecifiers(source) {
 const manifest = readJson('package.json')
 
 check('清单字段完整', () => {
-  assert(/^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/.test(manifest.name), `包名不是合法 scoped 名称：${manifest.name}`)
+  assert(/^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(manifest.name), `包名不是合法的 npm 名称：${manifest.name}`)
+  assert(!manifest.name.startsWith('@local/'), '包名不能用 @local/（只用于本地目录安装，无法发布 npm）')
   assert(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(manifest.version), `版本号不是 semver：${manifest.version}`)
-  assert(manifest.private === true, 'private 必须为 true（本包从目录安装，不发 npm）')
+  assert(manifest.private !== true, 'private 必须移除，否则 npm publish 会被拒绝')
   assert(manifest.license === 'MIT', 'license 必须是 MIT')
   assert(typeof manifest.description === 'string' && manifest.description.length > 0, '缺少 description')
   assert(Array.isArray(manifest.keywords) && manifest.keywords.length > 0, '缺少 keywords')

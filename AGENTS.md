@@ -4,7 +4,7 @@ Working contract for agents (and humans) changing this repository.
 
 ## What this repository is
 
-A single DeepSeek Harness bundle, `@local/dsh-auto-review-ask-user-context`. It rewrites exactly
+A single DeepSeek Harness bundle, `dsh-auto-review-ask-user-context`. It rewrites exactly
 one thing: the model request that DSH's experimental Auto review sends before a tool call, so the
 reviewer sees the user's answers to `ask_user_question`. Everything else — the main conversation,
 the Session log, tool outcomes, permissions, the shipped DSH packages — must stay as it was.
@@ -76,8 +76,10 @@ step: the bundle is plain ESM JavaScript.
    the feature table, the verification table, and the roadmap.
 3. Keep `package.json`'s `files` list in sync with every shipped file; `.github/workflows/ci.yml`
    rejects an unexpected packed file list.
-4. Leave `private: true` alone. The repository is public, but the package is installed from a
-   directory, not published to npm; removing `private` changes that contract.
+4. **One name, three places.** `package.json` `name`, the `cordis.patch.yml` row `name:`, and the
+   profile dependency must stay identical; the package is published to npm under that name, so never
+   reintroduce `private: true`, an `@local/` prefix, or a name that disagrees with the row. See
+   [PUBLISHING.md](PUBLISHING.md).
 5. Do not add a `meta.detail` document to `locale/*.json` unless it contains exactly one feature
    image; `scripts/validate.mjs` rejects anything else and the Plugins page falls back to
    `README.md`.

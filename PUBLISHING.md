@@ -47,27 +47,31 @@ PR 描述建议一句话说明「补的是 Auto review 评审上下文，属于 
 
 发 npm 的价值：市场一键安装走预构建包，**免 `allowBuilds` 构建授权**，并能在市场展示下载量。收录本身不依赖 npm。
 
-当前阻塞项：
+当前状态与剩余步骤：
 
-1. **包名**：现在是 `@local/dsh-auto-review-ask-user-context`，`@local/` 只用于本地目录安装，不能发布。两个候选都查过在 npm 上未被占用：
-   - `dsh-auto-review-ask-user-context`（无 scope，与仓库同名）
-   - `@yuyuano/dsh-auto-review-ask-user-context`（有 scope，需 `--access public`，不怕被抢注）
-2. **`private: true`**：必须去掉，否则 `npm publish` 会被拒绝。
-3. **改名会牵动已安装的插件**：`package.json.name`、`cordis.patch.yml` 里的 `name:`、profile 里的依赖名三者必须一致。改名后需要：
-   ```text
-   插件页移除旧 bundle → 用同一目录重新安装（新包名）→ 确认新行已启用
-   ```
-4. **登录与 registry**：本机 npm 默认走 `https://registry.npmmirror.com` 镜像且未登录。发布要用官方源：
-   ```sh
-   npm login --registry https://registry.npmjs.org
-   npm publish --registry https://registry.npmjs.org --access public   # 仅 scoped 包需要 --access public
-   ```
-5. **发布后必须自己验证**（新包名刚发布时可能只有 `0.0.0-stage` 占位，或 tarball 短暂 404）：
-   ```sh
-   npm view <包名> dist-tags.latest dist.tarball --registry https://registry.npmjs.org
-   dsh plugin --profile <干净 profile> add <包名>
-   ```
-   国内镜像可能长期把占位包当 `latest`；必要时对镜像触发一次同步：`curl -X PUT https://registry.npmmirror.com/<包名>/sync`。
+| 项 | 状态 |
+|---|---|
+| 包名 `dsh-auto-review-ask-user-context`（无 scope，与仓库同名；已确认 npm 上未被占用） | ✅ 已改：`package.json.name`、`cordis.patch.yml` 行 `name:` 一致，本机已按新名重装 |
+| `private: true` | ✅ 已移除（与 AGENTS.md 第 4 条一致） |
+| `repository` 指回本仓库 | ✅ `git+https://github.com/Yuyuano/dsh-auto-review-ask-user-context.git` |
+| npm 登录（本机默认走 `https://registry.npmmirror.com` 且未登录） | ❌ 需要你在自己的终端执行一次交互式登录 |
+| 发布 | ⏳ 登录后执行（见下） |
+| 发布后验证 | ⏳ `dist-tags.latest` + tarball + 干净 profile 真装一次 |
+
+发布命令（用官方源，不用镜像）：
+
+```sh
+npm login --registry https://registry.npmjs.org
+npm publish --registry https://registry.npmjs.org     # 无 scope 包无需 --access public
+
+# 发布后核对产物，别只看 npm publish 的提示
+npm view dsh-auto-review-ask-user-context dist-tags.latest dist.tarball --registry https://registry.npmjs.org
+dsh plugin --profile <干净 profile> add dsh-auto-review-ask-user-context
+```
+
+> 新包名刚发布时可能只有 `0.0.0-stage` 占位、或 tarball 短暂 404；国内镜像还可能长期把占位包当 `latest`，必要时触发同步：`curl -X PUT https://registry.npmmirror.com/dsh-auto-review-ask-user-context/sync`。
+
+改名会牵动已安装的插件：`package.json.name`、`cordis.patch.yml` 的 `name:`、profile 依赖名三者必须一致。本机已按「移除旧 bundle → 用同一目录重新安装」完成切换；换机器或换 profile 时按同样顺序处理。
 
 `repository` 字段必须指回本仓库（已是 `git+https://github.com/Yuyuano/dsh-auto-review-ask-user-context.git`），市场才会把 npm 包与条目关联；条目里不用、也不能手写 `npm:` 字段。
 

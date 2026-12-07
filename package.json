@@ -1,7 +1,6 @@
 {
-  "name": "@local/dsh-auto-review-ask-user-context",
+  "name": "dsh-auto-review-ask-user-context",
   "version": "0.1.0",
-  "private": true,
   "description": "Adds the user's ask_user_question answers to the Auto review reviewer's request context in DeepSeek Harness.",
   "keywords": [
     "dsh",

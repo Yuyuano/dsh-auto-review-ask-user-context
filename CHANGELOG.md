@@ -6,6 +6,7 @@
 
 ### 工程 / CI
 
+- **包名切换为可发布的 npm 名称 `dsh-auto-review-ask-user-context`**：`package.json.name`、`cordis.patch.yml` 行 `name:` 与 profile 依赖三者同步；移除 `private: true`；本机已按「移除旧 bundle → 重新安装」完成切换。`scripts/validate.mjs` 也改为校验「合法 npm 名称 + 不是 `@local/` + 未设置 `private`」。
 - **新增 `PUBLISHING.md`**：记录 dshmarket / awesome-dsh-plugin 目录收录规则（一个 YAML 文件、category 取值、1 天仓库年龄门槛、`dsh-plugin` topic、`dsh.bundle` 校验）与 npm 发布步骤（改名、去掉 `private`、官方 registry、发布后核对 `dist-tags.latest` 与 tarball），并给出两条备选路线（GitHub Release 预构建 `.tgz`、自建 index JSON）。
 - **新增 `market/`**：存放可直接投稿到 `awesome-dsh-plugin` 的条目文件 `Yuyuano__dsh-auto-review-ask-user-context.yml`（`category: security`），不进入 npm 包。
 - **README 增补「发布到 npm 与插件市场」小节**（中英双语），指向上述两处。
