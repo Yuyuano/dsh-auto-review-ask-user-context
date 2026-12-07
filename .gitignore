@@ -1,6 +1,10 @@
 # Dependencies
 node_modules/
 
+# Build and release output
+dist/
+*.tgz
+
 # Logs and temporary output
 *.log
 *.tmp

@@ -1,0 +1,17 @@
+version: 2
+
+updates:
+  # 本仓库没有运行时依赖，只跟 GitHub Actions 的版本
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Shanghai
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - ci
+    commit-message:
+      prefix: ci

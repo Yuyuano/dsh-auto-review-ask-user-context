@@ -35,21 +35,26 @@ the Session log, tool outcomes, permissions, the shipped DSH packages — must s
 | `locale/en.json`, `locale/zh.json` | `meta.title` and `meta.description` for the Plugins page |
 | `icon.svg` | Plugin icon |
 | `test/answers.test.mjs`, `test/plugin.test.mjs` | Focused checks, no test framework |
-| `README.md`, `README.zh.md` | The user-facing documentation, in that order of authority |
+| `scripts/validate.mjs` | Dependency-free package self-check (manifest, patch, locale, icon, imports, hygiene) |
+| `.github/workflows/ci.yml` | Syntax gate → self-check → pack-list check → test matrix (Node 20/22/24) |
+| `.github/workflows/release.yml` | `v*` tag → test gate → version/tag check → `npm pack` → GitHub Release asset |
+| `README.md` | Chinese documentation, the primary one (badges, sections, tables) |
+| `README.en.md` | English mirror of the same structure |
+| `CHANGELOG.md` | Version history; every version bump gets an entry |
 
 ## Commands
 
 ```sh
-node test/answers.test.mjs   # pure logic
-node test/plugin.test.mjs    # apply() + waterfall wiring
+npm test        # both test files
+npm run check   # scripts/validate.mjs — the same package self-check CI runs
+npm run pack:dry
 ```
 
-Both must print `all checks passed` before any commit that touches `index.js` or `answers.js`.
-There is no build step: the bundle is plain ESM JavaScript.
+`npm test` and `npm run check` must both pass before any commit that touches `index.js`,
+`answers.js`, `package.json`, `cordis.patch.yml`, a locale file, or `icon.svg`. There is no build
+step: the bundle is plain ESM JavaScript.
 
 ## Invariants the tests protect
-
-Keep these covered when you change anything:
 
 - A native `ask_user_question` answer is keyed by its raw logged arguments string.
 - A PTC answer is keyed by the pretty-printed JSON of its logged arguments (that is what the
@@ -65,12 +70,32 @@ Keep these covered when you change anything:
 ## Changing behavior
 
 1. Update `answers.js` / `index.js`, then the tests.
-2. Update both `README.md` and `README.zh.md`; they must stay consistent.
-3. Keep `package.json`'s `files` list in sync with every shipped file.
+2. Update `README.md` **and** `README.en.md`; they must stay consistent, including the badge block,
+   the feature table, the verification table, and the roadmap.
+3. Keep `package.json`'s `files` list in sync with every shipped file; `.github/workflows/ci.yml`
+   rejects an unexpected packed file list.
 4. Leave `private: true` alone. The repository is public, but the package is installed from a
    directory, not published to npm; removing `private` changes that contract.
 5. Do not add a `meta.detail` document to `locale/*.json` unless it contains exactly one feature
-   image; the Plugins page intentionally falls back to `README.md`.
+   image; `scripts/validate.mjs` rejects anything else and the Plugins page falls back to
+   `README.md`.
+
+## Releasing
+
+The version lives only in `package.json`; the tag must match it (`v<version>`), otherwise
+`release.yml` fails on purpose.
+
+```sh
+# 1) bump "version" in package.json and add a CHANGELOG.md entry
+# 2) commit, tag, push
+git commit -am "chore(release): v0.2.0"
+git tag v0.2.0
+git push origin main --tags
+```
+
+The workflow runs the test gate, packs the bundle with `npm pack`, uploads the artifact, and creates
+or updates the GitHub Release with the `.tgz` attached. A manual `Release` run without
+`make_release` only produces the Actions artifact.
 
 ## Live verification
 
@@ -93,9 +118,12 @@ Never leave probe artifacts behind, and never delete a user file without a fresh
 
 Plain ESM JavaScript, no semicolons, two-space indent, single quotes, JSDoc on exported functions
 and on non-obvious internals. Prefer small pure functions in `answers.js` over logic in the
-listener. Comments explain *why* (mechanism, contract, failure mode), not *what*.
+listener. Comments explain *why* (mechanism, contract, failure mode), not *what*. Workflow files use
+Chinese comments and step names, matching the author's other repositories; README sections use emoji
+headings and tables, `README.md` (Chinese) is primary and `README.en.md` mirrors it.
 
 ## Security hygiene
 
 This repository is public. Do not commit home-directory paths, Session ids, credentials, logs, or
 reviewer transcripts containing personal data; sanitize examples as `<probe>` or `<session-id>`.
+`scripts/validate.mjs` scans the repository for those patterns and fails the build.

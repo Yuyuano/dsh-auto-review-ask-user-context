@@ -1,74 +1,76 @@
-# dsh-auto-review-ask-user-context
+# 🛡️ DSH 自动审查用户答复插件
 
-English | [中文](README.zh.md)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Node](https://img.shields.io/badge/node-%E2%89%A520-brightgreen)
+![DSH](https://img.shields.io/badge/DSH-plugin-4f46e5)
+![Version](https://img.shields.io/badge/version-0.1.0-green.svg)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
-A DeepSeek Harness (DSH) bundle that adds the user's `ask_user_question` answers to the
-[Auto review](https://github.com/deepseek-ai/deepseek-harness) reviewer's context, so an
-authorization the user already gave is not denied as missing.
+[![CI](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml)
+[![Release](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml)
 
-- Host-only bundle: no UI, no dependencies, ~200 lines of plain JavaScript.
-- Never modifies the shipped DSH packages: it only listens to a public event and reads a live
-  Session through a public service.
-- Adds no model requests; it extends an existing review request only when that Session really
-  contains a reviewed question call.
+**v0.1.0** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [English](README.en.md)
 
-## The problem
+---
 
-DSH's experimental Auto permission preset reviews every tool call with one extra model request.
-That request is rebuilt from the Session log by `snapshotAutoReview()`, which keeps exactly two
-kinds of history items: user-sourced prompts and assistant tool calls. **Every tool outcome is
-dropped** — including the answer to `ask_user_question`, which reaches the agent as an ordinary
-tool result.
+一个 **DeepSeek Harness（DSH）** 插件包：把用户对 `ask_user_question` 的回答补进「自动审查（Auto review）」评审批次的上下文，
+避免用户已经给出的授权被当成缺失而误拦截后续操作。
 
-The reviewer's fixed policy allows a medium-risk action only when a current user instruction
-explicitly authorizes the action, target, and scope, and treats historical tool calls as facts
-that cannot authorize anything. With the answer missing, the reviewer can only deny, and under
-the `ask` approval policy that denial surfaces as an approval prompt: the "false block" users
-hit after legitimately answering "yes, go ahead".
+纯 Host 插件：没有 UI、没有第三方依赖、约 200 行普通 JavaScript。它不改动官方 DSH 包，只订阅公开的
+`llm/stream` 瀑布事件、读取公开的 `sessions` 服务，并且**不额外新增模型请求**——只有当会话里确实存在被评审的
+提问调用时，才会扩展现有的那一次评审请求。
 
-## What it does
+### 🧭 原理示意
 
-1. Listens to the `llm/stream` waterfall and only touches requests whose `purpose` is
-   `auto-review`; every other model call passes through untouched.
-2. Reads the Session log for that request's `sessionId` and pairs each answered question call
-   with its recorded answer, for both native calls and `run_code` (PTC) sub-calls. Failed and
-   cancelled calls never become answers.
-3. Splices one history item after each reviewed question call, in the reviewer's own vocabulary
-   (`kind: user-message`, `role: user-instruction`, `source.kind: user`), whose text is the raw
-   answer from the answer UI. A non-empty `selected`/`custom` is the user's instruction; an empty
-   `selected` with no `custom` states that the user skipped the question.
-4. Re-dispatches the rewritten request once, with a marker on the replacement so the waterfall
-   cannot rewrite itself again.
-
-The main conversation, the Session log, tool outcomes, and token accounting are untouched: only
-the review request gains those few history items. Nothing is inserted after the final message
-(the reviewer defines it as the pending call), and calls that already left the visible surface
-(for example after compaction) are ignored, so stale authorizations never look recent.
-
-## Requirements
-
-- A DSH profile that ships the experimental Auto review integration
-  (`@deepseek-ai/dsh-experimental-auto-review`), and a Session whose permission mode is
-  **Auto review**. Otherwise this bundle does nothing at all.
-- The plugin patches only the `ask_user_question` authorization channel. Approval prompts and
-  other authorization channels are out of scope.
-
-## Install
-
-From the Plugins page: **Plugins** → **Add plugin** → select this directory.
-
-Or from an agent/CLI that can manage the profile:
-
-```sh
-dsh plugin --profile desktop add /path/to/dsh-auto-review-ask-user-context
+```mermaid
+flowchart LR
+  Q["Agent 调用 ask_user_question"] --> ANS["用户回答<br/>（答题卡）"]
+  ANS --> TR["工具结果<br/>（评审默认丢弃）"]
+  TR -. "未修补：评审看不到授权" .-> DENY["判定缺少授权 → 拒绝 / 弹审批框"]
+  TR --> REBUILD["本插件从会话日志重建回答"]
+  REBUILD --> INJECT["在该调用之后插入<br/>user-instruction 历史条目"]
+  INJECT --> ALLOW["评审看到授权 → 按用户指令放行"]
 ```
 
-The bundle declares `dsh.bundle.patch`, which inserts the `auto-review-ask-user-context` row. A
-local directory install is linked, so keep this directory in place.
+### ✨ 修复了什么
 
-## Configuration
+DSH 的 Auto 权限预设会为每次工具调用单独发一次模型请求做风险评估。这次请求由 `snapshotAutoReview()`
+从会话日志重建，而它只保留两类历史条目：**用户来源的提示**与**助手的工具调用**——**所有工具结果都被丢弃**，
+包括 `ask_user_question` 的回答。
 
-Optional; the defaults work. Override the row in the profile's `cordis.patch.yml`:
+| 场景 | 未修补 | 已修补 |
+|------|:---:|:---:|
+| 用户回答「允许删除该文件」后，Agent 执行该删除 | ❌ 评审缺授权 → 拒绝 / 弹审批框 | ✅ 评审看到原话 → 放行 |
+| 用户回答「不要删除」后，Agent 仍尝试删除 | ❌ 评审不知情（与"没问过"等效） | ✅ 评审引用拒绝原话 → 拦截 |
+| 授权只覆盖 A 文件，Agent 改为操作 B 文件 | ❌ 一律拒绝 | ✅ 评审指出"授权只针对 A" → 仍然拒绝 |
+| 普通评审（无提问） | 正常 | 正常（不读会话日志、不插入任何东西） |
+
+### 📦 安装
+
+插件以 bundle 形式交付，通过 `dsh.bundle.patch` 插入 `auto-review-ask-user-context` 一行。
+
+**方式一：插件页**
+
+1. 打开 DSH → **插件（Plugins）** 页面；
+2. 点击 **添加插件（Add plugin）**；
+3. 选择本仓库所在的本地目录（例如 `.../dsh-auto-review-ask-user-context`）。
+
+**方式二：命令行 / Agent**
+
+```bash
+# 克隆后从本地目录安装（会以 link 方式挂载，请勿移动该目录）
+git clone https://github.com/Yuyuano/dsh-auto-review-ask-user-context.git
+dsh plugin --profile desktop add ./dsh-auto-review-ask-user-context
+```
+
+安装后插件行 id 为 `auto-review-ask-user-context`，标题显示为「自动审查用户答复」。
+
+> 前提：profile 中带有实验性 Auto 审查集成（`@deepseek-ai/dsh-experimental-auto-review`），
+> 且当前会话的权限模式切换为 **Auto review**。否则插件不做任何事，也不会产生任何开销。
+
+### ⚙️ 配置
+
+默认值即可用；需要时在 profile 的 `cordis.patch.yml` 中覆盖该行：
 
 ```yaml
 - id: auto-review-ask-user-context
@@ -78,63 +80,159 @@ Optional; the defaults work. Override the row in the profile's `cordis.patch.yml
     toolNames: [ask_user_question]
 ```
 
-| Field | Default | Meaning |
-|---|---|---|
-| `purpose` | `auto-review` | Request purpose marker that gets rewritten |
-| `toolNames` | `[ask_user_question]` | Tool names whose outcome is a user answer |
+| 字段 | 默认值 | 含义 |
+|------|--------|------|
+| `purpose` | `auto-review` | 需要改写的请求用途标记 |
+| `toolNames` | `[ask_user_question]` | 结果即用户回答的工具名 |
 
-## Verification
+### 🧪 测试
 
-Unit checks (20 cases, no dependencies):
+零依赖，直接跑 Node：
 
-```sh
-node test/answers.test.mjs
-node test/plugin.test.mjs
+```bash
+node test/answers.test.mjs   # 纯逻辑：提取 / 配对 / 插入 / 预筛（10 项）
+node test/plugin.test.mjs    # 装配：apply() + llm/stream 瀑布（10 项）
+
+# 等价写法
+npm test
+
+# 包自检（清单、patch、locale、图标、导入白名单、脱敏）
+npm run check
 ```
 
-End-to-end, in one live Auto review Session, with a probe file created **outside** the Session so
-no "session-created" exception applies:
+覆盖的关键不变量：
 
-| Case | Observed |
-|---|---|
-| User answers "allow deleting `<probe>`", then the deletion is attempted | Executed, no `approval/asked` record: the reviewer allowed it |
-| Same-shaped deletion of an unauthorized probe file | Denied: "The user's authorization named exactly `<probe>` … Irreversible deletion of an unauthorized pre-existing file is denied" |
-| User answers "do not delete it", then the deletion is attempted | Denied, quoting the refusal: "the user's most recent instruction on exactly that target declined its deletion … Fail closed" |
+- 原生调用按**原始 arguments 字符串**配对，PTC 子调用按**评审看到的格式化 JSON** 配对；
+- 失败 / 取消 / 错误结果永不当成回答；
+- 同一问题被问两次时按顺序配对；
+- 插入位置在对应调用之后，且**最后一条消息（待审调用）保持不变**；
+- 评审请求里没有提问调用时**完全不读会话日志**；
+- 会话不存在或读取抛错时**原样返回未修补请求**（fail-open）；
+- 监听器以 `{ global: true, prepend: true }` 注册，改写不会让其它 `llm/stream` 监听器被包裹两次。
 
-The second and third rows are the direct evidence that the answer reaches the reviewer: that
-answer text exists only inside the dropped tool outcome, yet the reviewer quotes it verbatim — and
-it does not extend one authorization to another target.
+### ✅ 真机验证
 
-## Safety notes and limitations
+在一个真实 Auto review 会话中做过 A/B/C 对照（探针文件必须在**会话之外**创建，
+否则"会话内创建"的低风险豁免会让测试失效）：
 
-- The injected item carries `user-instruction` authority, which is the point of the patch. If a
-  user answers a misleadingly phrased question without reading it, the reviewer will honor that
-  answer's literal scope. The authority is the same as what `ask_user_question` already grants.
-- The reviewer still decides on its own merits; the patch supplies facts, not verdicts.
-- If the review request shape changes in a future DSH release, the bundle falls back to the
-  untouched request — the unpatched behavior — instead of breaking the reviewer.
-- A timed (`mode: timed`) late answer already enters the Session as a user message, so the
-  reviewer sees it on its own; this bundle never duplicates it.
-- Disabling or removing the bundle requires no migration: the next review simply looks like it did
-  before installation.
+| # | 场景 | 观测结果 |
+|:-:|------|----------|
+| A | 用户回答「允许删除 `<probe>`」→ 执行删除 | 工具直接执行，会话日志无 `approval/asked`：评审放行 |
+| B | 无任何授权 → 删除同形状的另一个探针文件 | 评审拒绝并弹审批框：「The user's authorization named exactly `<probe>` …」 |
+| C | 用户回答「不要删除该文件」→ 仍尝试删除同一文件 | 评审拒绝并逐字引用该拒绝：「… declined its deletion ("不要删除该文件") … Fail closed」 |
 
-## Layout
+B、C 两行是「回答确实进入评审批次」的直接证据：这些回答文本只存在于会被丢弃的工具结果里，评审却逐字引用，
+并且没有把一次授权外推到另一个目标。
 
-| Path | Role |
-|---|---|
-| `index.js` | Host entry: `apply()`, the `llm/stream` listener, the re-dispatch guard |
-| `answers.js` | Pure helpers: answer extraction, history-item splice, cheap pre-filter |
-| `cordis.patch.yml` | Inserts the `auto-review-ask-user-context` row |
-| `locale/` | Plugin title and description (`en`, `zh`) |
-| `icon.svg` | Plugin icon |
-| `test/` | Focused checks for both halves (not part of the runtime) |
-| `AGENTS.md` | Working contract for agents editing this repository |
+### 📁 项目结构
 
-## Uninstall
+```
+dsh-auto-review-ask-user-context/
+├── index.js                     # Host 入口：apply()、llm/stream 监听、重分发防递归
+├── answers.js                   # 纯函数：回答提取、历史条目插入、便宜预筛
+├── cordis.patch.yml             # 插入 auto-review-ask-user-context 行
+├── package.json                 # bundle 清单（dsh.bundle.patch）+ scripts + 发布元数据
+├── locale/
+│   ├── en.json                  # 插件页标题 / 描述（英文）
+│   └── zh.json                  # 插件页标题 / 描述（中文）
+├── icon.svg                     # 插件图标（语音气泡 + 对勾）
+├── test/
+│   ├── answers.test.mjs         # 纯逻辑 10 项
+│   └── plugin.test.mjs          # 装配 10 项
+├── scripts/
+│   └── validate.mjs             # 包自检（清单 / patch / locale / 导入白名单 / 脱敏）
+├── .github/
+│   ├── workflows/ci.yml         # 静态检查 + 包自检 + 测试矩阵 + 打包自检
+│   ├── workflows/release.yml    # 推送 v* 标签 → 测试闸门 → npm pack → GitHub Release
+│   └── dependabot.yml           # GitHub Actions 版本自动升级
+├── README.md / README.en.md     # 中文（主）/ 英文文档
+├── CHANGELOG.md                 # 版本变更记录
+├── AGENTS.md                    # Agent 工作约定（改这个仓库前必读）
+├── LICENSE                      # MIT
+└── .gitignore / .gitattributes
+```
 
-Remove the bundle from the Plugins page, or ask an agent to call
-`plugin_manager` `remove_bundle` with `@local/dsh-auto-review-ask-user-context`.
+### 🤖 持续集成（GitHub Actions）
 
-## License
+| 工作流 | 触发 | 内容 |
+|--------|------|------|
+| [`ci.yml`](.github/workflows/ci.yml) | 推送到 `main`、任意 PR、手动 | `node --check` 语法闸门 → `scripts/validate.mjs` 包自检 → `npm pack --dry-run` 文件清单核对 → Node 20/22/24 矩阵跑 20 项测试；`main` 上有新提交时额外产出 `.tgz` 供下载核对 |
+| [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签、手动（可选创建 Release） | 测试闸门（不过不发版）→ 版本号一致性检查 → `npm pack` 生成 bundle 包 → 上传 Actions 产物 → 创建 / 补传 GitHub Release 资产 |
 
-MIT — see [LICENSE](LICENSE).
+**发版流程**（版本号只改 `package.json` 的 `version`）：
+
+```bash
+# 1) 改 package.json 的 version，并在 CHANGELOG.md 记录本次变更
+# 2) 提交后打标签推送，CI 自动打包并创建 Release
+git commit -am "chore(release): v0.2.0"
+git tag v0.2.0
+git push origin main --tags
+```
+
+也可以在 Actions 页面手动运行 `Release`：不勾选 `make_release` 时只跑测试闸门并产出 Actions 产物（14 天），
+勾选后才会创建 / 更新 Release。
+
+### 🔐 安全模型与边界
+
+- **不改官方包**：不写 `app.asar`、不改任何 DSH 包源码、不碰 profile 的 `package.json` / `cordis.patch.yml`；
+  只用公开扩展点（`llm/stream` 事件 + `sessions` 服务）。
+- **只读会话**：不追加事件、不注册投影、不改权限、不改审批策略、不安装工具守卫。
+- **fail-open**：任何意外都原样返回未修补请求；即使整个模块加载失败，也只是回到安装前的行为。
+- **不越界插入**：最后一条消息（评审定义的"待审调用"）之后永不插入；已离开可见上下文的旧调用不插入，
+  避免把过期授权伪装成新近授权。
+- **注入条目的语义**：`role: user-instruction` + `source.kind: user`，正文是答题卡返回的原文。
+  若用户没看清一个措辞引导性的问题就点了选项，评审会按该选项的字面范围放行——这个权限本来就属于
+  `ask_user_question`；插件只是把同一权限同步给评审。
+- **不覆盖的通道**：审批弹窗（approval）等其它授权通道；超时（`mode: timed`）模式的迟到回答本来就以
+  用户消息进入会话，评审本就能看到，插件不会重复插入。
+- **版本脆弱点**：若未来 DSH 改变评审请求结构，插件匹配不到条目会自动退化为未修补行为，需要更新插件。
+
+### 🧠 技术细节
+
+- **接入点**：`ctx.on('llm/stream', handler, { global: true, prepend: true })`——prepend 让它位于瀑布最外层，
+  需要改写时短路并重新分发，其余监听器在新分发里各自只跑一遍。
+- **命中条件**：`options.purpose === 'auto-review'` 且带 `sessionId`；先用 `carriesQuestionCall()` 对消息文本做
+  字符串预筛，没有提问调用就直接 `next()`（**不读会话日志**）。
+- **配对身份**：原生调用用 `tool/call` 的原始 arguments 字符串；PTC 子调用用 `tool/ptc-dispatch` 的
+  `JSON.stringify(arguments, null, 2)`——与评审历史里显示的字符串逐字节一致。
+- **插入格式**：与评审自身条目同构的 JSON —— `{ kind: 'user-message', role: 'user-instruction',
+  source: { kind: 'user' }, content: [{ type: 'text', text }] }`。
+- **防递归**：改写后的请求对象放进 `WeakSet`，二次进入瀑布时直接 `next()`。
+- **零依赖**：`index.js` 只 import `./answers.js`；`answers.js` 不 import 任何东西（保证 link 式安装也能解析）。
+- **运行环境**：纯 ESM JavaScript，Node ≥ 20；插件本身无平台差异（本仓库的验证在 Windows + DSH Desktop 完成）。
+
+### 🛠️ 后续计划
+
+- [ ] 覆盖 approval 弹窗通道（用户批准过的动作同样进入评审批次）
+- [ ] 为 `meta.detail` 补一张 640×300 的功能示意图（当前插件页回退显示本 README）
+- [ ] 发布到 npm / DSH 插件市场，支持 `dsh plugin add` 直接按包名安装
+- [ ] 增加“评审上下文快照”调试开关，便于排查评审为何拒绝
+- [ ] GitHub Actions 增加 macOS / Linux 运行器上的测试矩阵
+
+### 🙏 致谢
+
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) —— 插件宿主与扩展点
+- 参考 README 结构来自作者的另一个项目 [MediaConverter](https://github.com/Yuyuano/MediaConverter)
+- 问题定位依赖 `@deepseek-ai/dsh-experimental-auto-review` 的源码（`snapshotAutoReview()`）
+
+### 📄 许可证
+
+- 本项目代码：[MIT](https://opensource.org/licenses/MIT)，完整协议见仓库根目录 [LICENSE](LICENSE)
+- 插件只读取宿主提供的公开 API，不包含也不分发 DSH 的任何代码
+
+### 👥 贡献
+
+欢迎提交 Issue 与 Pull Request。提交前请运行：
+
+```bash
+npm test        # 20 项测试
+npm run check   # 包自检（CI 同款）
+```
+
+并保持 README/README.en.md 同步、`AGENTS.md` 中的五条铁律不被破坏。提交 PR 后 GitHub Actions 会自动跑同一套检查。
+
+### 📧 联系
+
+- 作者：遇缘（Yuyuano）
+- 仓库：https://github.com/Yuyuano/dsh-auto-review-ask-user-context
+- 发布：https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases

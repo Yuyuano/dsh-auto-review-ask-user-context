@@ -1,0 +1,129 @@
+name: CI
+
+# 触发条件：
+#   - 推送到 main
+#   - 任意 Pull Request
+#   - 手动运行（Actions 页面 "Run workflow"）
+# 只改文档的提交不需要跑测试，因此忽略 *.md 与 .gitignore / .gitattributes。
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+      - '.gitattributes'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+      - '.gitattributes'
+  workflow_dispatch:
+
+# 同一分支 / PR 的新提交会取消上一次未完成的运行，节省 runner 时间
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 静态检查 · 包自检
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: 语法闸门（node --check）
+        run: |
+          for file in index.js answers.js scripts/validate.mjs test/*.mjs; do
+            echo "checking $file"
+            node --check "$file"
+          done
+
+      - name: 包自检（清单 / patch / locale / 图标 / 导入白名单 / 脱敏）
+        run: node scripts/validate.mjs
+
+      - name: 打包文件清单核对（npm pack --dry-run）
+        run: |
+          npm pack --dry-run --json > "${RUNNER_TEMP}/pack.json"
+          PACK_JSON="${RUNNER_TEMP}/pack.json" node - <<'NODE'
+          const fs = require('node:fs')
+          const pack = JSON.parse(fs.readFileSync(process.env.PACK_JSON, 'utf8'))[0]
+          const names = pack.files.map(file => file.path).sort()
+          const required = [
+            'LICENSE',
+            'README.en.md',
+            'README.md',
+            'answers.js',
+            'cordis.patch.yml',
+            'icon.svg',
+            'index.js',
+            'locale/en.json',
+            'locale/zh.json',
+            'package.json',
+            'CHANGELOG.md',
+          ].sort()
+          const missing = required.filter(name => !names.includes(name))
+          const unexpected = names.filter(name => !required.includes(name))
+          if (missing.length > 0 || unexpected.length > 0) {
+            console.error('打包清单不一致')
+            if (missing.length > 0) console.error('  缺少:', missing.join(', '))
+            if (unexpected.length > 0) console.error('  多余:', unexpected.join(', '))
+            process.exit(1)
+          }
+          console.log(`打包文件 ${names.length} 个：${names.join(', ')}`)
+          NODE
+
+  test:
+    name: 单元测试 · Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22', '24']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: 纯逻辑（提取 / 配对 / 插入 / 预筛）
+        run: node test/answers.test.mjs
+
+      - name: 装配（apply + llm/stream 瀑布）
+        run: node test/plugin.test.mjs
+
+  bundle:
+    name: 打包自检 · npm pack
+    # 只在 main 的新提交上跑：确认 bundle 能正常打包，并产出可供下载核对的 .tgz
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: 打包
+        run: npm pack
+
+      - name: 列出产物
+        run: ls -lh ./*.tgz
+
+      - name: 上传 Actions 产物（保留 14 天）
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ github.sha }}
+          path: '*.tgz'
+          retention-days: 14

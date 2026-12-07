@@ -20,6 +20,9 @@
   "bugs": {
     "url": "https://github.com/Yuyuano/dsh-auto-review-ask-user-context/issues"
   },
+  "engines": {
+    "node": ">=20"
+  },
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -33,10 +36,15 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "README.zh.md",
-    "AGENTS.md",
+    "README.en.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
+  "scripts": {
+    "test": "node test/answers.test.mjs && node test/plugin.test.mjs",
+    "check": "node scripts/validate.mjs",
+    "pack:dry": "npm pack --dry-run"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
