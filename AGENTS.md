@@ -1,0 +1,101 @@
+# AGENTS.md
+
+Working contract for agents (and humans) changing this repository.
+
+## What this repository is
+
+A single DeepSeek Harness bundle, `@local/dsh-auto-review-ask-user-context`. It rewrites exactly
+one thing: the model request that DSH's experimental Auto review sends before a tool call, so the
+reviewer sees the user's answers to `ask_user_question`. Everything else — the main conversation,
+the Session log, tool outcomes, permissions, the shipped DSH packages — must stay as it was.
+
+## Golden rules
+
+1. **Never modify the DSH installation.** Not `app.asar`, not `node_modules`, not the profile's
+   `package.json` or `cordis.patch.yml`, not any shipped package's `lib/`. The bundle may only use
+   public extension points: the `llm/stream` waterfall and the `sessions` service.
+2. **No runtime dependencies and no imports of shipped packages.** `index.js` imports only
+   `./answers.js`; `answers.js` imports nothing. This keeps the bundle working when it is installed
+   from a linked local directory, where bare `@deepseek-ai/*` specifiers may not resolve.
+3. **Fail open.** Any unexpected condition must return the original request untouched
+   (`next()`), never break the review path. A review that cannot be repaired is exactly the
+   unpatched behavior.
+4. **Read, never write, Session state.** No appended events, no projections, no permission changes,
+   no `ctx.tools` guards, no approval policy changes.
+5. **Never inject after the final message.** Auto review defines the last message as the pending
+   call; a user item after it breaks the reviewer's protocol.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `index.js` | Host entry: `apply()`, the `llm/stream` listener, the `WeakSet` re-dispatch guard |
+| `answers.js` | Pure helpers: `collectAnswers`, `injectAnswers`, `carriesQuestionCall`, `callKey` |
+| `cordis.patch.yml` | Inserts the `auto-review-ask-user-context` row |
+| `locale/en.json`, `locale/zh.json` | `meta.title` and `meta.description` for the Plugins page |
+| `icon.svg` | Plugin icon |
+| `test/answers.test.mjs`, `test/plugin.test.mjs` | Focused checks, no test framework |
+| `README.md`, `README.zh.md` | The user-facing documentation, in that order of authority |
+
+## Commands
+
+```sh
+node test/answers.test.mjs   # pure logic
+node test/plugin.test.mjs    # apply() + waterfall wiring
+```
+
+Both must print `all checks passed` before any commit that touches `index.js` or `answers.js`.
+There is no build step: the bundle is plain ESM JavaScript.
+
+## Invariants the tests protect
+
+Keep these covered when you change anything:
+
+- A native `ask_user_question` answer is keyed by its raw logged arguments string.
+- A PTC answer is keyed by the pretty-printed JSON of its logged arguments (that is what the
+  reviewer shows).
+- Failed, errored, or cancelled outcomes never become answers.
+- Identical questions asked twice are answered in order.
+- The answer item lands after the reviewed call and the final message stays last and byte-identical.
+- A review with no question call in it never reads the Session log.
+- A missing session or a thrown read returns the untouched request.
+- The listener is registered `{ global: true, prepend: true }` so a rewrite does not double-wrap
+  other `llm/stream` listeners.
+
+## Changing behavior
+
+1. Update `answers.js` / `index.js`, then the tests.
+2. Update both `README.md` and `README.zh.md`; they must stay consistent.
+3. Keep `package.json`'s `files` list in sync with every shipped file.
+4. Leave `private: true` alone. The repository is public, but the package is installed from a
+   directory, not published to npm; removing `private` changes that contract.
+5. Do not add a `meta.detail` document to `locale/*.json` unless it contains exactly one feature
+   image; the Plugins page intentionally falls back to `README.md`.
+
+## Live verification
+
+A behavior change to the review request can only be proven in a real Auto review Session:
+
+1. Pick a probe file that already exists **and was not created by the Session being reviewed**
+   (a Session-created object is low risk under the reviewer's cleanup exception and proves
+   nothing). Ask the user to create it; do not create it yourself.
+2. The user selects **Auto review** in the composer. Do not change their permission mode yourself.
+3. Ask the user for authorization with `ask_user_question`, then attempt the medium-risk action.
+   A correct patch means the reviewer allows it with no `approval/asked` record.
+4. Control: attempt the same action on a second, unauthorized probe file. It must still be denied —
+   and the denial reason should quote the user's answer, which is the evidence that the injected
+   item reached the reviewer.
+5. Repeat with a refusal ("do not delete it") and confirm the reviewer denies while quoting it.
+
+Never leave probe artifacts behind, and never delete a user file without a fresh authorization.
+
+## Style
+
+Plain ESM JavaScript, no semicolons, two-space indent, single quotes, JSDoc on exported functions
+and on non-obvious internals. Prefer small pure functions in `answers.js` over logic in the
+listener. Comments explain *why* (mechanism, contract, failure mode), not *what*.
+
+## Security hygiene
+
+This repository is public. Do not commit home-directory paths, Session ids, credentials, logs, or
+reviewer transcripts containing personal data; sanitize examples as `<probe>` or `<session-id>`.

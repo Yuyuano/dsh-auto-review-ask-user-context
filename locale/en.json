@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Auto review user answers",
+    "description": "Adds the user's answers to ask_user_question calls to the Auto review reviewer's context, so an authorization the user already gave is not denied as missing. Reads the current session log and re-dispatches only that session's review requests; adds no model requests, and does nothing when the bundle is disabled or the session is not in Auto review."
+  }
+}

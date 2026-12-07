@@ -1,0 +1,213 @@
+/**
+ * Wiring checks for the Host half: run `apply()` against a stub context that
+ * reproduces the `llm/stream` waterfall, and observe what the adapter receives.
+ *
+ * Run with: <node> test/plugin.test.mjs
+ */
+
+import assert from 'node:assert/strict'
+import { apply, name, inject } from '../index.js'
+
+let failures = 0
+async function check(label, run) {
+  try {
+    await run()
+    console.log(`ok   ${label}`)
+  } catch (error) {
+    failures += 1
+    console.log(`FAIL ${label}`)
+    console.log(error?.stack ?? String(error))
+  }
+}
+
+const QUESTIONS = JSON.stringify({ questions: [{ id: 'q', question: 'Proceed?' }] })
+const ANSWER = JSON.stringify({ answers: [{ id: 'q', selected: ['Yes'] }] })
+
+const EVENTS = [
+  { type: 'tool/call', data: { callId: 'call-a', name: 'ask_user_question', arguments: QUESTIONS } },
+  { type: 'tool/result', data: { message: { source: { kind: 'tool', callId: 'call-a' }, toolCallId: 'call-a', content: [{ type: 'text', text: ANSWER }] } } },
+]
+
+function item(entry) {
+  return { role: 'user', content: [{ type: 'text', text: JSON.stringify(entry, null, 2) }] }
+}
+
+const REVIEW_MESSAGES = [
+  { role: 'user', content: [{ type: 'text', text: 'ENVIRONMENT\n{"cwd":"C:\\\\w"}' }] },
+  item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'ask_user_question', arguments: QUESTIONS }),
+  item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'pwsh', arguments: '{}' }),
+]
+
+/** Minimal Cordis-shaped stub: one waterfall listener chain plus a stub adapter. */
+function harness(options = {}) {
+  const state = { listeners: [], listenerOptions: [], adapterCalls: [], warnings: [], seen: [] }
+  const session = options.session ?? {
+    id: 'session-1',
+    snapshotEvents() {
+      if (options.sessionReadFails) throw new Error('unreadable session')
+      return options.events ?? EVENTS
+    },
+  }
+  const ctx = {
+    logger: { warn: (...args) => state.warnings.push(args) },
+    sessions: { get: id => (id === session.id ? session : undefined) },
+    on(event, listener, flags) {
+      assert.equal(event, 'llm/stream')
+      state.listenerOptions.push(flags)
+      if (flags?.prepend) state.listeners.unshift(listener)
+      else state.listeners.push(listener)
+      return () => {}
+    },
+  }
+  const adapterStream = request => {
+    state.adapterCalls.push(request)
+    return (async function* () {
+      yield { type: 'text-delta', index: 0, text: '{"risk":"low","decision":"allow"}' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })()
+  }
+  // Re-entrant `ctx.llm.stream`, mirroring LlmRuntime.streamWithRegistration:
+  // the waterfall's innermost `next` always dispatches the adapter with the
+  // options that dispatch received.
+  ctx.llm = {
+    stream(request) {
+      const dispatch = index => {
+        const listener = state.listeners[index]
+        if (listener === undefined) return adapterStream(request)
+        return listener(request, () => dispatch(index + 1))
+      }
+      return dispatch(0)
+    },
+  }
+  return { ctx, state }
+}
+
+async function drain(iterable) {
+  const chunks = []
+  for await (const chunk of iterable) chunks.push(chunk)
+  return chunks
+}
+
+const review = messages => ({
+  provider: 'p',
+  model: 'm',
+  messages,
+  purpose: 'auto-review',
+  sessionId: 'session-1',
+})
+
+await check('declares the row name and required services', () => {
+  assert.equal(name, 'auto-review-ask-user-context')
+  assert.deepEqual(inject, ['llm', 'sessions'])
+})
+
+await check('rewrites the review request so the adapter sees the user answer', async () => {
+  const { ctx, state } = harness()
+  apply(ctx)
+  const chunks = await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(chunks.length, 2)
+  assert.equal(state.adapterCalls.length, 1, 'the review must be dispatched exactly once')
+  const [request] = state.adapterCalls
+  assert.equal(request.purpose, 'auto-review')
+  assert.equal(request.messages.length, REVIEW_MESSAGES.length + 1)
+  assert.equal(request.messages.at(-1), REVIEW_MESSAGES.at(-1))
+  const injected = JSON.parse(request.messages[2].content[0].text)
+  assert.equal(injected.role, 'user-instruction')
+  assert.equal(injected.source.kind, 'user')
+  assert.match(injected.content[0].text, /Yes/)
+})
+
+await check('leaves other model calls untouched', async () => {
+  const { ctx, state } = harness()
+  apply(ctx)
+  await drain(ctx.llm.stream({ provider: 'p', model: 'm', messages: REVIEW_MESSAGES }))
+  await drain(ctx.llm.stream({ ...review(REVIEW_MESSAGES), purpose: 'session-title' }))
+  assert.equal(state.adapterCalls.length, 2)
+  for (const request of state.adapterCalls) assert.equal(request.messages, REVIEW_MESSAGES)
+})
+
+await check('leaves a review for an unknown session untouched', async () => {
+  const { ctx, state } = harness()
+  apply(ctx)
+  await drain(ctx.llm.stream({ ...review(REVIEW_MESSAGES), sessionId: 'other' }))
+  assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
+})
+
+await check('falls back to the untouched request when the session cannot be read', async () => {
+  const { ctx, state } = harness({ sessionReadFails: true })
+  apply(ctx)
+  const chunks = await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(chunks.length, 2)
+  assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
+})
+
+await check('honors a toolNames override from the row config', async () => {
+  const events = [
+    { type: 'tool/call', data: { callId: 'c', name: 'ask_user_choice', arguments: QUESTIONS } },
+    { type: 'tool/result', data: { message: { source: { kind: 'tool', callId: 'c' }, toolCallId: 'c', content: [{ type: 'text', text: ANSWER }] } } },
+  ]
+  const { ctx, state } = harness({ events })
+  apply(ctx, { toolNames: ['ask_user_choice'] })
+  const messages = [
+    REVIEW_MESSAGES[0],
+    item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'ask_user_choice', arguments: QUESTIONS }),
+    REVIEW_MESSAGES[2],
+  ]
+  await drain(ctx.llm.stream(review(messages)))
+  assert.equal(state.adapterCalls[0].messages.length, 4)
+})
+
+await check('ignores a review with no recorded answer', async () => {
+  const { ctx, state } = harness({ events: [] })
+  apply(ctx)
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
+})
+
+await check('registers a global, prepended waterfall listener', () => {
+  const { ctx, state } = harness()
+  apply(ctx)
+  assert.deepEqual(state.listenerOptions, [{ global: true, prepend: true }])
+})
+
+await check('keeps every other wrapper running exactly once per request', async () => {
+  const { ctx, state } = harness()
+  let other = 0
+  ctx.on('llm/stream', (options, next) => {
+    other += 1
+    return next()
+  })
+  apply(ctx)
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(other, 1, 'a rewritten review must not double-wrap other listeners')
+  assert.equal(state.adapterCalls.length, 1)
+  other = 0
+  await drain(ctx.llm.stream({ provider: 'p', model: 'm', messages: REVIEW_MESSAGES }))
+  assert.equal(other, 1, 'an untouched request keeps its single pass')
+})
+
+await check('does not read the session log when no question call is reviewed', async () => {
+  let reads = 0
+  const session = {
+    id: 'session-1',
+    snapshotEvents() {
+      reads += 1
+      return EVENTS
+    },
+  }
+  const { ctx, state } = harness({ session })
+  apply(ctx)
+  await drain(ctx.llm.stream(review([
+    REVIEW_MESSAGES[0],
+    item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'pwsh', arguments: '{}' }),
+  ])))
+  assert.equal(reads, 0)
+  assert.equal(state.adapterCalls.length, 1)
+})
+
+if (failures > 0) {
+  console.log(`\n${failures} check(s) failed`)
+  process.exitCode = 1
+} else {
+  console.log('\nall checks passed')
+}
