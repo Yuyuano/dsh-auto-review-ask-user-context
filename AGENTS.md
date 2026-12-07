@@ -41,6 +41,8 @@ the Session log, tool outcomes, permissions, the shipped DSH packages — must s
 | `README.md` | Chinese documentation, the primary one (badges, sections, tables) |
 | `README.en.md` | English mirror of the same structure |
 | `CHANGELOG.md` | Version history; every version bump gets an entry |
+| `PUBLISHING.md` | Community catalog + npm publishing rules, verified against the upstream repositories |
+| `market/` | Staging copy of the catalog entry submitted to `awesome-dsh-plugin`; never shipped in the npm package |
 
 ## Commands
 

@@ -163,6 +163,20 @@ git tag v0.2.0
 git push origin main --tags
 ```
 
+### 📤 npm and the plugin market
+
+`dshmarket` and <https://awesome-dsh-plugin.com/> both read the community list
+[`awesome-dsh-plugin`](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin), generated from its
+`data/plugins/*.yml` files — **the market itself accepts no submissions**: being listed means opening a
+pull request with one YAML file in that repository.
+
+- The ready entry lives at [market/Yuyuano__dsh-auto-review-ask-user-context.yml](market/Yuyuano__dsh-auto-review-ask-user-context.yml)
+  (`category: security`; the repo already carries the `dsh-plugin` topic and must be one day old before submitting).
+- An npm package is optional but recommended: market installs then use the prebuilt package and skip the
+  `allowBuilds` approval, and the `repository` field links the package to the entry automatically.
+- The full rules, the rename/publish steps, post-publish verification, and the two fallbacks (a GitHub
+  Release `.tgz`, or your own index JSON) are in [PUBLISHING.md](PUBLISHING.md).
+
 ### 🔐 Safety model
 
 - **Never touches the DSH installation**: no `app.asar` write, no shipped-package edit, no profile

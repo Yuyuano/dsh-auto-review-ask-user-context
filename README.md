@@ -172,6 +172,18 @@ git push origin main --tags
 也可以在 Actions 页面手动运行 `Release`：不勾选 `make_release` 时只跑测试闸门并产出 Actions 产物（14 天），
 勾选后才会创建 / 更新 Release。
 
+### 📤 发布到 npm 与插件市场
+
+`dshmarket` 与 <https://awesome-dsh-plugin.com/> 的目录都来自社区列表
+[`awesome-dsh-plugin`](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 的 `data/plugins/*.yml`，
+**市场本身不收稿**：收录 = 往那个仓库提一个 YAML 文件的 PR。
+
+- 可直接投稿的条目已备好：[market/Yuyuano__dsh-auto-review-ask-user-context.yml](market/Yuyuano__dsh-auto-review-ask-user-context.yml)
+  （`category: security`；仓库 `dsh-plugin` topic 已加，需等仓库创建满 1 天后提交）。
+- npm 包为可选项，但推荐：市场一键安装走预构建包，免 `allowBuilds` 构建授权；`repository` 字段会自动把包与条目关联。
+- 完整规则、改名与发布步骤、发布后验证、以及「不发 npm 时用 GitHub Release 的 `.tgz`」「自建索引」两条备选路线见
+  [PUBLISHING.md](PUBLISHING.md)。
+
 ### 🔐 安全模型与边界
 
 - **不改官方包**：不写 `app.asar`、不改任何 DSH 包源码、不碰 profile 的 `package.json` / `cordis.patch.yml`；
