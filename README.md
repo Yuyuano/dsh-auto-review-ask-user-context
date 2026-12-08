@@ -4,6 +4,7 @@
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-brightgreen)
 ![DSH](https://img.shields.io/badge/DSH-plugin-4f46e5)
 ![Version](https://img.shields.io/badge/version-0.1.0-green.svg)
+![npm](https://img.shields.io/npm/v/dsh-auto-review-ask-user-context)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 [![CI](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml)
@@ -65,14 +66,17 @@ dsh plugin --profile desktop add ./dsh-auto-review-ask-user-context
 
 安装后插件行 id 为 `auto-review-ask-user-context`，标题显示为「自动审查用户答复」。
 
-**方式三：npm（发布后可用）**
+**方式三：npm（已发布 0.1.0）**
 
 ```bash
-# 发布到 npm 之后可直接按包名安装：预构建安装，免 allowBuilds 构建授权
+# 预构建安装，免 allowBuilds 构建授权
 dsh plugin --profile desktop add dsh-auto-review-ask-user-context
+
+# 或先确认版本
+npm view dsh-auto-review-ask-user-context version
 ```
 
-> 包名 `dsh-auto-review-ask-user-context` 已就绪，npm 发布状态与步骤见 [PUBLISHING.md](PUBLISHING.md)。
+> 已发布到 npm 官方源（`0.1.0`），淘宝镜像已同步；发布细节与后续发版方式见 [PUBLISHING.md](PUBLISHING.md)。
 
 > 前提：profile 中带有实验性 Auto 审查集成（`@deepseek-ai/dsh-experimental-auto-review`），
 > 且当前会话的权限模式切换为 **Auto review**。否则插件不做任何事，也不会产生任何开销。

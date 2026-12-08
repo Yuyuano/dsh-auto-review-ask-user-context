@@ -51,12 +51,28 @@ PR 描述建议一句话说明「补的是 Auto review 评审上下文，属于 
 
 | 项 | 状态 |
 |---|---|
-| 包名 `dsh-auto-review-ask-user-context`（无 scope，与仓库同名；已确认 npm 上未被占用） | ✅ 已改：`package.json.name`、`cordis.patch.yml` 行 `name:` 一致，本机已按新名重装 |
+| 包名 `dsh-auto-review-ask-user-context`（无 scope，与仓库同名） | ✅ 已改：`package.json.name`、`cordis.patch.yml` 行 `name:` 一致，本机已按新名重装 |
 | `private: true` | ✅ 已移除（与 AGENTS.md 第 4 条一致） |
 | `repository` 指回本仓库 | ✅ `git+https://github.com/Yuyuano/dsh-auto-review-ask-user-context.git` |
-| npm 登录（本机默认走 `https://registry.npmmirror.com` 且未登录） | ❌ 需要你在自己的终端执行一次交互式登录 |
-| 发布 | ⏳ 登录后执行（见下） |
-| 发布后验证 | ⏳ `dist-tags.latest` + tarball + 干净 profile 真装一次 |
+| npm 登录 | ✅ 已完成（能力由 granular token 提供） |
+| 发布 | ✅ **2026-12-08 发布 `0.1.0`** 到 npm 官方源 |
+| 发布后验证 | ✅ 官方源 `dist-tags.latest=0.1.0`、`dist.tarball` 可下载、tarball 11 个文件与本地 `shasum` 一致；✅ 淘宝镜像已同步 `0.1.0`；⏳ 干净 profile 真装一次待做 |
+
+### 发布凭据：npm 的 2FA 硬要求（2026-12 实测）
+
+npm 从注册表层面要求：**创建与发布包必须完成 2FA 挑战，或使用勾选了 Bypass 2FA 的 granular token**（[官方文档](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification)）。因此：
+
+- **关掉账号 2FA 并不能免除发布门槛**，只会让"2FA 挑战"这条路断掉，只剩 bypass token；
+- 本机账号没有可用的 TOTP 认证器（npm 也不再接受新的 TOTP 配置），最终是用网页生成的 **Granular Access Token（Read and write + Bypass 2FA）** 配合一次性环境变量完成发布：
+
+```powershell
+$env:NODE_AUTH_TOKEN = "<token>"          # 只在该进程有效，不写入 ~/.npmrc
+npm publish --registry=https://registry.npmjs.org
+Remove-Item Env:NODE_AUTH_TOKEN
+```
+
+- 2026-08 起 Bypass 2FA 不再覆盖"账号身份/治理类"操作（如创建 token 本身可能仍要一次交互式 2FA）；
+- npm 计划 **2027-01 移除 bypass token 直发**，届时改用 CI 暂存（stage）+ 人工批准，或 **OIDC 受信任发布**（不需要任何 token）。本仓库下一步就是把 `release.yml` 切到 OIDC。
 
 发布命令（发布只能到官方源，镜像只读）：
 

@@ -32,3 +32,4 @@
 ### 验证
 
 - 真机 Auto review 会话 A/B/C 对照：授权后放行（无审批弹窗）、未授权拒绝、明确拒绝后仍尝试删除被拒并逐字引用拒绝原文。
+- **已发布到 npm 官方源**：`dsh-auto-review-ask-user-context@0.1.0`（2026-12-08）；核对 `dist-tags.latest`、下载 tarball 共 11 个文件且 `shasum` 与本地打包一致；淘宝镜像已同步。

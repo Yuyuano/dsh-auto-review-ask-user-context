@@ -3,7 +3,7 @@
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-brightgreen)
 ![DSH](https://img.shields.io/badge/DSH-plugin-4f46e5)
-![Version](https://img.shields.io/badge/version-0.1.0-green.svg)
+![npm](https://img.shields.io/npm/v/dsh-auto-review-ask-user-context)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 [![CI](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml)
@@ -69,15 +69,18 @@ dsh plugin --profile desktop add ./dsh-auto-review-ask-user-context
 A local directory install is linked, so keep the directory in place. The row id is
 `auto-review-ask-user-context`.
 
-**npm (once published)**
+**npm (published 0.1.0)**
 
 ```bash
 # Prebuilt install from the registry: no allowBuilds approval step
 dsh plugin --profile desktop add dsh-auto-review-ask-user-context
+
+# Or check the version first
+npm view dsh-auto-review-ask-user-context version
 ```
 
-> The package name `dsh-auto-review-ask-user-context` is ready; see [PUBLISHING.md](PUBLISHING.md) for
-> the publishing state and steps.
+> Published on the official npm registry (`0.1.0`), already mirrored by npmmirror; see
+> [PUBLISHING.md](PUBLISHING.md) for details and later releases.
 
 > Requirements: a profile that ships the experimental Auto review integration
 > (`@deepseek-ai/dsh-experimental-auto-review`) and a Session whose permission mode is
