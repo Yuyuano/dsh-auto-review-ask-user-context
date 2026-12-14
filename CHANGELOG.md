@@ -2,12 +2,37 @@
 
 `dsh-auto-review-ask-user-context` 的版本变更记录。版本号与 `package.json` 的 `version` 保持同一序列；发版时同步更新两个 README 的徽章与首行、本文件的条目，并推送同名 `v*` 标签。`engines.dsh` 记录的是实际核对过的 DSH 版本范围，DSH 升级后必须先按新版本核对评审请求结构再更新它。
 
-## 未发布
+## v0.2.1（2026-12-14）
 
-### 工程 / CI
+> 发布链路的收尾版本：插件运行逻辑与 0.2.0 完全一致（`index.js` / `answers.js` 未改动），
+> 本次补齐 npm OIDC 自动发布、Release Notes 生成与 DSH 0.3 真机验证记录。
 
-- **新增 `publish.yml`（npm Trusted Publishing / OIDC 自动发布）**：推送 `v*` 标签（或手动发布 Release、手动运行）时，先跑语法闸门、包自检与 25 项测试，再用 `id-token: write` 换取 npm 的短期发布凭证执行 `npm publish --provenance`；仓库不需要保存 `NPM_TOKEN`，也不需要交互式 2FA。版本已存在于 npm 时自动跳过，手动补发 / Release 重跑不会因重复发布而失败。
-- **README、AGENTS.md、PUBLISHING.md 同步 OIDC 发布流程**；`scripts/validate.mjs` 增加发布工作流自检：`publish.yml` 必须存在、声明 `id-token: write`、调用 `npm publish`，且不能依赖 npm token。
+### 新增
+
+- **npm 自动发布（Trusted Publishing / OIDC）**：新增 `publish.yml`。推送 `v*` 标签（也支持手动发布 Release、Actions 手动运行）时，先跑语法闸门、包自检与 25 项测试，再通过 GitHub Actions 的 OIDC 身份向 npm 换取短期发布凭证，执行 `npm publish --provenance --access public`。仓库不再保存 `NPM_TOKEN`，也不需要交互式 2FA；npm 上自动附带 provenance 来源证明。
+- **Release Notes 取自 CHANGELOG**：`release.yml` 现在会从 `CHANGELOG.md` 提取 `## vX.Y.Z` 小节作为 GitHub Release 正文（替代原先只列提交的 `--generate-notes`）；已存在的 Release 也会同步更新说明，缺少对应小节会直接失败。
+- **发布工作流自检**：`scripts/validate.mjs` 新增一项检查，确认 `publish.yml` 存在、声明 `id-token: write`、调用 `npm publish`，且不依赖任何 npm token / secrets。
+
+### 修复
+
+- **重复发布不再失败**：`publish.yml` 发布前先查询 npm，目标版本已存在时跳过发布；手动补发、Release 重跑、同版本重复派发都变成幂等的。
+- **Release 说明不再只有提交列表**：改为使用本文件的版本小节，按新增 / 修复 / 优化 / 测试分类展示。
+- **文档与真实发布方式对齐**：README、`PUBLISHING.md`、`AGENTS.md` 中过期的「手动 `npm publish` / 2FA」说明更新为 OIDC 流程（旧流程保留为兜底）；`PUBLISHING.md` 新增 npm Trusted Publisher 的配置、验证与排障表。
+
+### 优化
+
+- README（中英）新增 `Publish` 徽章，CI 工作流表补充 `publish.yml`，发版流程改为「打标签 → 测试闸门 → Release + npm 自动发布」。
+- 发布链路保持「测试不过不发版」：`release.yml` 与 `publish.yml` 各自先跑测试闸门，版本 / 标签一致性检查保留。
+- 包自检从 12 项增至 13 项；单元测试仍为 25 项。
+
+### 测试
+
+- **DSH 0.3.0-rc.1 真机 A/B/C 实测通过（2026-12-14）**：从 npm 安装 0.2.0 后在 Auto review 会话复跑（探针为会话开始前已存在的旧临时文件，非本会话创建）：
+  - A：用户回答允许删除 `<probe-a>` → 工具直接执行，会话日志**无 `approval/asked`**（评审放行）；
+  - B：无授权删除另一个同形状文件 → 评审拒绝，审批理由引用 A 的授权目标（`<probe-a>`）；
+  - C：用户明确回答「不要删除该文件」后仍尝试删除 → 评审拒绝，理由逐字引用该拒绝。
+- 单元测试 25 项全绿；`npm run check` 13 项全绿。
+- `Publish` 工作流 `workflow_dispatch` 冒烟通过（运行 49220714207）；真实 `v0.2.1` 标签触发的 OIDC 发布随本版本执行。
 
 ## v0.2.0（2026-12-14）
 

@@ -37,7 +37,7 @@ the Session log, tool outcomes, permissions, the shipped DSH packages — must s
 | `test/answers.test.mjs`, `test/plugin.test.mjs` | Focused checks, no test framework |
 | `scripts/validate.mjs` | Dependency-free package self-check (manifest, version declarations, patch, locale, icon, imports, hygiene) |
 | `.github/workflows/ci.yml` | Syntax gate → self-check → pack-list check → test matrix (Node 24/26, the DSH 0.3 runtime lines) |
-| `.github/workflows/release.yml` | `v*` tag → test gate → version/tag check → `npm pack` → GitHub Release asset |
+| `.github/workflows/release.yml` | `v*` tag → test gate → version/tag check → extract the version section from `CHANGELOG.md` → `npm pack` → GitHub Release asset (release body = that section) |
 | `.github/workflows/publish.yml` | `v*` tag / published Release / manual → test gate → version/tag check → skip if already published → `npm publish` through npm Trusted Publishing (OIDC, no `NPM_TOKEN`) |
 | `README.md` | Chinese documentation, the primary one (badges, sections, tables) |
 | `README.en.md` | English mirror of the same structure |
@@ -101,18 +101,19 @@ re-verifies the bundle against the new DSH release.
 ```sh
 # 1) bump "version" in package.json and add a CHANGELOG.md entry
 # 2) commit, tag, push
-git commit -am "chore(release): v0.2.0"
-git tag v0.2.0
+git commit -am "chore(release): v0.2.1"
+git tag v0.2.1
 git push origin main --tags
 ```
 
 Pushing the tag runs both workflows: `release.yml` runs the test gate, packs the bundle, uploads the
-artifact, and creates or updates the GitHub Release with the `.tgz` attached; `publish.yml` runs the
-same test gate and publishes the package to npm with `npm publish --provenance` through npm Trusted
-Publishing (OIDC). Do not add an `NPM_TOKEN` secret or a manual `npm publish` step: the npm package is
-configured to trust exactly this repository and the `publish.yml` workflow filename. A manual
-`Release` run without `make_release` only produces the Actions artifact; a manual `Publish` run is for
-repairing a release and skips when the version already exists on npm.
+artifact, and creates or updates the GitHub Release with the `.tgz` attached and the release body
+taken from that version's `CHANGELOG.md` section; `publish.yml` runs the same test gate and publishes
+the package to npm with `npm publish --provenance` through npm Trusted Publishing (OIDC). Do not add
+an `NPM_TOKEN` secret or a manual `npm publish` step: the npm package is configured to trust exactly
+this repository and the `publish.yml` workflow filename. A manual `Release` run without
+`make_release` only produces the Actions artifact; a manual `Publish` run is for repairing a release
+and skips when the version already exists on npm.
 
 ## Live verification
 

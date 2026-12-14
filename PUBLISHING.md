@@ -8,7 +8,7 @@
 |---|---|---|---|
 | **dshmarket（社区可视化市场）** | [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 仓库 `data/plugins/<owner>__<repo>.yml` | 社区维护者审核 PR | 条目已备好：`market/Yuyuano__dsh-auto-review-ask-user-context.yml`，**仓库年龄门槛已满足，可直接提交** |
 | 官网 <https://awesome-dsh-plugin.com/> | 同上，同一天生成 `plugins.json` | 同上 | 同上 |
-| **npm 包**（可选，推荐） | `publish.yml` → npm Trusted Publishing（OIDC） | npm registry | 包名 `dsh-auto-review-ask-user-context`，`0.1.0` / `0.2.0` 均已发布；推 `v*` 标签后自动发布 |
+| **npm 包**（可选，推荐） | `publish.yml` → npm Trusted Publishing（OIDC） | npm registry | 包名 `dsh-auto-review-ask-user-context`，`0.1.0` / `0.2.0` 已发布；`0.2.1` 起推 `v*` 标签自动发布 |
 | DSH 官方「发现」页（自定义索引） | 任意静态托管的 index JSON（format 1） | 用户自己添加索引源 | 未生成（可选，适合私有分发） |
 | `dsh-market` 源码仓库 | — | **不收插件**：它的目录读的是 awesome 站点 | 不用管 |
 
@@ -55,9 +55,9 @@ PR 描述建议一句话说明「补的是 Auto review 评审上下文，属于 
 | `private: true` | ✅ 已移除（与 AGENTS.md 第 4 条一致） |
 | `repository` 指回本仓库 | ✅ `git+https://github.com/Yuyuano/dsh-auto-review-ask-user-context.git` |
 | 发布凭据 | ✅ 已切到 **npm Trusted Publishing（OIDC）**：`publish.yml` 用 `id-token: write` 换短期凭证，仓库不保存 `NPM_TOKEN` |
-| 发布 | ✅ `0.1.0`（2026-12-08，手动）与 `0.2.0`（2026-12-14，staged 后手动批准）均已发布到 npm 官方源 |
-| 发布后验证 | ✅ 官方源 `dist-tags.latest`、`dist.tarball` 可下载、tarball 文件与本地 `shasum` 一致；✅ 淘宝镜像已同步；⏳ 用 OIDC 自动发布的第一个版本待跑 |
-| 下一个版本 | 自动：改 `version` + CHANGELOG → 提交 → 推 `v*` 标签 → `publish.yml` 自动发布（重复版本自动跳过） |
+| 发布 | ✅ `0.1.0`（2026-12-08，手动）、`0.2.0`（2026-12-14，staged 后手动批准）、`0.2.1`（首个 OIDC 自动发布）均已发布到 npm 官方源 |
+| 发布后验证 | ✅ 官方源 `dist-tags.latest`、`dist.tarball` 可下载、tarball 文件与本地 `shasum` 一致；✅ 淘宝镜像已同步；✅ `0.2.1` 起由 `publish.yml` 自动发布并生成 provenance |
+| 下一个版本 | 自动：改 `version` + CHANGELOG（新增 / 修复 / 优化 / 测试分节，会作为 Release Notes）→ 提交 → 推 `v*` 标签 → `release.yml` 建 Release、`publish.yml` 发布 npm（重复版本自动跳过） |
 
 > 发布前确认 `engines.dsh` 写的是实际核对过的 DSH 范围（当前 `^0.3.0-rc.1`），并保证 `package.json`、两个 README 的版本说明与 `CHANGELOG.md` 一致——`npm run check` 会校验这些。
 
@@ -142,7 +142,7 @@ dsh plugin --profile <干净 profile> add dsh-auto-review-ask-user-context
 `ci.yml` / `release.yml` 已经会把 `npm pack` 的产物挂到 Release。条目里加一行即可让市场优先展示预构建包：
 
 ```yaml
-tarball: https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases/download/v0.2.0/dsh-auto-review-ask-user-context-0.2.0.tgz
+tarball: https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases/download/v0.2.1/dsh-auto-review-ask-user-context-0.2.1.tgz
 ```
 
 注意 `latest/download/` 只解析 `latest`、文件名照字面取：资产名带版本号时会在下次发版后 404。要么用固定 tag（如上），要么让资产名不带版本号。
@@ -163,7 +163,7 @@ tarball: https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases/do
       "icon": "icons/auto-review.svg",
       "author": "Yuyuano",
       "versions": [
-        { "version": "0.2.0", "source": { "kind": "npm", "name": "dsh-auto-review-ask-user-context" } }
+        { "version": "0.2.1", "source": { "kind": "npm", "name": "dsh-auto-review-ask-user-context" } }
       ]
     }
   ]
