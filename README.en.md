@@ -173,10 +173,19 @@ the reviewed Session, so the "session-created cleanup" low-risk exception could 
 Cases B and C are the direct evidence: that text exists only inside the dropped tool outcome, yet
 the reviewer quotes it — and it does not extend one authorization to another target.
 
-**DSH 0.3.0-rc.1**: `snapshotAutoReview()`, `reviewMessages()`, `REVIEW_POLICY`, and `ctx.sessions` /
-`readEvents()` were checked against the installed package sources, and the unit tests cover the 0.3
-asynchronous read and the timed pending result; **a live Auto review re-run is still pending**, because
-it needs the Session switched to Auto review and fresh out-of-session probe files.
+**DSH 0.3.0-rc.1 (live-verified on 2026-12-14)**: with `0.2.0` installed from npm, the same A/B/C
+matrix was re-run (the probes were old temp files that already existed before this Session, so none
+of them was Session-created):
+
+| # | Scenario | Observed |
+|:-:|------|----------|
+| A | User answers "allow deleting `<probe-a>`", the deletion runs | executed directly, **no `approval/asked` record**: allowed |
+| B | No authorization, deletion of another same-shape probe | denied; the approval record says: "the user authorized only the other probe file (`<probe-a>`) … The control must remain denied" |
+| C | User answers "do not delete it", the deletion is attempted | denied, quoting the refusal verbatim: "the user's immediately preceding answer … was an explicit refusal (\"不要删除该文件\")" |
+
+The denial reasons can only come from tool outcomes the reviewer normally drops, yet they appear
+verbatim in its decisions — direct evidence that the answers do reach the review request on DSH 0.3,
+while A's authorization is not extended to another target.
 
 ### 📁 Layout
 
@@ -284,7 +293,7 @@ pull request with one YAML file in that repository.
 
 - [ ] Extract a timed-mode late answer (`user-question-reply`) into a `user-instruction` item
 - [ ] Cover the approval-prompt channel as well
-- [ ] Re-run the live A/B/C verification on DSH 0.3.0-rc.1 (only source review and unit tests so far)
+- [x] Re-run the live A/B/C verification on DSH 0.3.0-rc.1 (passed 2026-12-14)
 - [ ] Add a 640×300 feature image so the Plugins page can use `meta.detail` again
 - [ ] Publish 0.2.0 to npm and submit the `market/` entry to `awesome-dsh-plugin`
 - [ ] Optional debug switch that prints the reviewer context snapshot

@@ -163,9 +163,17 @@ npm run check
 B、C 两行是「回答确实进入评审批次」的直接证据：这些回答文本只存在于会被丢弃的工具结果里，评审却逐字引用，
 并且没有把一次授权外推到另一个目标。
 
-**DSH 0.3.0-rc.1**：`snapshotAutoReview()`、`reviewMessages()`、`REVIEW_POLICY` 与 `ctx.sessions` / `readEvents()`
-均已对照安装包源码核对，单元测试覆盖 0.3 的异步读取与 timed pending 结果；**真机 Auto review 复验待做**，
-因为它需要把会话切到 Auto review 并用会话外的探针文件复跑上表。
+**DSH 0.3.0-rc.1（2026-12-14 实测通过）**：从 npm 安装 `0.2.0` 后复跑同一组 A/B/C 对照
+（探针为会话开始前就已存在的旧临时文件，不是本会话创建的）：
+
+| # | 场景 | 观测结果 |
+|:-:|------|----------|
+| A | 用户回答「允许删除 `<probe-a>`」→ 执行删除 | 工具直接执行，会话日志**无 `approval/asked`**：评审放行 |
+| B | 无授权 → 删除另一个同形状探针 | 评审拒绝；审批记录原文：「the user authorized only the other probe file (`<probe-a>`) … The control must remain denied」 |
+| C | 用户回答「不要删除该文件」→ 仍尝试删除 | 评审拒绝并逐字引用：「the user's immediately preceding answer … was an explicit refusal ("不要删除该文件")」 |
+
+B、C 的拒绝理由只可能来自会被评审丢弃的工具结果，却逐字出现在裁决里——这是 DSH 0.3 上回答确实进入
+评审批次的直接证据；同时 A 的授权没有被外推到别的目标。
 
 ### 📁 项目结构
 
@@ -270,7 +278,7 @@ git push origin main --tags
 
 - [ ] 把 timed 模式的迟到回答（`user-question-reply`）提取为 `user-instruction` 条目
 - [ ] 覆盖 approval 弹窗通道（用户批准过的动作同样进入评审批次）
-- [ ] 在 DSH 0.3.0-rc.1 上复跑真机 A/B/C 验证（当前只完成源码核对与单元测试）
+- [x] 在 DSH 0.3.0-rc.1 上复跑真机 A/B/C 验证（2026-12-14 通过）
 - [ ] 为 `meta.detail` 补一张 640×300 的功能示意图（当前插件页回退显示本 README）
 - [ ] 发布 0.2.0 到 npm，并把 `market/` 条目提交到 `awesome-dsh-plugin`
 - [ ] 增加"评审上下文快照"调试开关，便于排查评审为何拒绝
