@@ -1,6 +1,8 @@
 /**
  * Wiring checks for the Host half: run `apply()` against a stub context that
- * reproduces the `llm/stream` waterfall, and observe what the adapter receives.
+ * reproduces the synchronous `llm/stream` waterfall, and observe what the
+ * adapter receives. The stub Session exposes the asynchronous `readEvents()`
+ * API of DSH 0.3; one case keeps the older synchronous `snapshotEvents()`.
  *
  * Run with: <node> test/plugin.test.mjs
  */
@@ -22,6 +24,7 @@ async function check(label, run) {
 
 const QUESTIONS = JSON.stringify({ questions: [{ id: 'q', question: 'Proceed?' }] })
 const ANSWER = JSON.stringify({ answers: [{ id: 'q', selected: ['Yes'] }] })
+const PENDING = JSON.stringify({ pending: true, callId: 'call-a', message: 'No answer batch arrived before the timeout.' })
 
 const EVENTS = [
   { type: 'tool/call', data: { callId: 'call-a', name: 'ask_user_question', arguments: QUESTIONS } },
@@ -40,10 +43,11 @@ const REVIEW_MESSAGES = [
 
 /** Minimal Cordis-shaped stub: one waterfall listener chain plus a stub adapter. */
 function harness(options = {}) {
-  const state = { listeners: [], listenerOptions: [], adapterCalls: [], warnings: [], seen: [] }
+  const state = { listeners: [], listenerOptions: [], adapterCalls: [], warnings: [], reads: 0 }
   const session = options.session ?? {
     id: 'session-1',
-    snapshotEvents() {
+    async readEvents() {
+      state.reads += 1
       if (options.sessionReadFails) throw new Error('unreadable session')
       return options.events ?? EVENTS
     },
@@ -71,6 +75,9 @@ function harness(options = {}) {
   // options that dispatch received.
   ctx.llm = {
     stream(request) {
+      if (options.redispatchFails && request.messages.length > REVIEW_MESSAGES.length) {
+        throw new Error('re-dispatch unavailable')
+      }
       const dispatch = index => {
         const listener = state.listeners[index]
         if (listener === undefined) return adapterStream(request)
@@ -115,6 +122,20 @@ await check('rewrites the review request so the adapter sees the user answer', a
   assert.equal(injected.role, 'user-instruction')
   assert.equal(injected.source.kind, 'user')
   assert.match(injected.content[0].text, /Yes/)
+  assert.equal(state.reads, 1, 'the Session log is read exactly once')
+})
+
+await check('returns the stream synchronously and defers the Session read to draining', async () => {
+  const { ctx, state } = harness()
+  apply(ctx)
+  const stream = ctx.llm.stream(review(REVIEW_MESSAGES))
+  assert.equal(typeof stream?.[Symbol.asyncIterator], 'function', 'a waterfall listener must return an AsyncIterable')
+  assert.ok(!(stream instanceof Promise), 'a waterfall listener must not return a Promise')
+  assert.equal(state.reads, 0, 'nothing is read before the consumer drains the stream')
+  assert.equal(state.adapterCalls.length, 0)
+  await drain(stream)
+  assert.equal(state.reads, 1)
+  assert.equal(state.adapterCalls.length, 1)
 })
 
 await check('leaves other model calls untouched', async () => {
@@ -124,6 +145,7 @@ await check('leaves other model calls untouched', async () => {
   await drain(ctx.llm.stream({ ...review(REVIEW_MESSAGES), purpose: 'session-title' }))
   assert.equal(state.adapterCalls.length, 2)
   for (const request of state.adapterCalls) assert.equal(request.messages, REVIEW_MESSAGES)
+  assert.equal(state.reads, 0)
 })
 
 await check('leaves a review for an unknown session untouched', async () => {
@@ -139,6 +161,30 @@ await check('falls back to the untouched request when the session cannot be read
   const chunks = await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
   assert.equal(chunks.length, 2)
   assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
+})
+
+await check('falls back to the untouched request when the re-dispatch itself fails', async () => {
+  const { ctx, state } = harness({ redispatchFails: true })
+  apply(ctx)
+  const chunks = await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(chunks.length, 2)
+  assert.equal(state.adapterCalls.length, 1)
+  assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
+  assert.equal(state.warnings.length, 1, 'the failure is reported once')
+})
+
+await check('still works on a host that only exposes the synchronous snapshotEvents()', async () => {
+  const session = {
+    id: 'session-1',
+    snapshotEvents() {
+      return EVENTS
+    },
+  }
+  const { ctx, state } = harness({ session })
+  apply(ctx)
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.adapterCalls.length, 1)
+  assert.equal(state.adapterCalls[0].messages.length, REVIEW_MESSAGES.length + 1)
 })
 
 await check('honors a toolNames override from the row config', async () => {
@@ -159,6 +205,17 @@ await check('honors a toolNames override from the row config', async () => {
 
 await check('ignores a review with no recorded answer', async () => {
   const { ctx, state } = harness({ events: [] })
+  apply(ctx)
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
+})
+
+await check('does not treat a timed question timeout as an answer', async () => {
+  const events = [
+    { type: 'tool/call', data: { callId: 'call-a', name: 'ask_user_question', arguments: QUESTIONS } },
+    { type: 'tool/result', data: { message: { source: { kind: 'tool', callId: 'call-a' }, toolCallId: 'call-a', content: [{ type: 'text', text: PENDING }] } } },
+  ]
+  const { ctx, state } = harness({ events })
   apply(ctx)
   await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
   assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
@@ -187,21 +244,13 @@ await check('keeps every other wrapper running exactly once per request', async 
 })
 
 await check('does not read the session log when no question call is reviewed', async () => {
-  let reads = 0
-  const session = {
-    id: 'session-1',
-    snapshotEvents() {
-      reads += 1
-      return EVENTS
-    },
-  }
-  const { ctx, state } = harness({ session })
+  const { ctx, state } = harness()
   apply(ctx)
   await drain(ctx.llm.stream(review([
     REVIEW_MESSAGES[0],
     item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'pwsh', arguments: '{}' }),
   ])))
-  assert.equal(reads, 0)
+  assert.equal(state.reads, 0)
   assert.equal(state.adapterCalls.length, 1)
 })
 

@@ -44,6 +44,12 @@ const ANSWER = JSON.stringify({
   answers: [{ id: 'cleanup', selected: ['Yes, delete them (Recommended)'] }],
 })
 
+const PENDING = JSON.stringify({
+  pending: true,
+  callId: 'call-a',
+  message: 'No answer batch arrived before the timeout. This is pending, not a skipped answer.',
+})
+
 /** A native ask_user_question call, its answer, then an ordinary call. */
 function nativeSession() {
   return [
@@ -98,6 +104,35 @@ check('ignores failed question calls', () => {
     },
   }])
   assert.equal(structured.size, 0)
+})
+
+check('ignores a timed question that timed out before the user answered', () => {
+  const answers = collectAnswers([
+    { type: 'tool/call', data: { callId: 'call-a', name: 'ask_user_question', arguments: QUESTIONS } },
+    { type: 'tool/result', data: { message: {
+      source: { kind: 'tool', callId: 'call-a' },
+      toolCallId: 'call-a',
+      content: [{ type: 'text', text: PENDING }],
+    } } },
+  ])
+  assert.equal(answers.size, 0, 'a pending timeout is not a user answer')
+})
+
+check('ignores a PTC timed question that timed out before the user answered', () => {
+  const args = { questions: [{ id: 'q', question: 'go?' }] }
+  const answers = collectAnswers([{
+    type: 'tool/ptc-dispatch',
+    data: {
+      rootCallId: 'root',
+      parentCallId: 'parent',
+      subCallId: 'sub',
+      name: 'ask_user_question',
+      arguments: args,
+      isError: false,
+      content: [{ type: 'text', text: PENDING }],
+    },
+  }])
+  assert.equal(answers.size, 0, 'a pending timeout is not a user answer')
 })
 
 check('collects a PTC inner answer keyed by the pretty-printed arguments', () => {

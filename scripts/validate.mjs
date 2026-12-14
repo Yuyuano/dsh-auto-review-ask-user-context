@@ -82,9 +82,13 @@ check('清单字段完整', () => {
   assert(manifest.license === 'MIT', 'license 必须是 MIT')
   assert(typeof manifest.description === 'string' && manifest.description.length > 0, '缺少 description')
   assert(Array.isArray(manifest.keywords) && manifest.keywords.length > 0, '缺少 keywords')
-  assert(manifest.engines?.node !== undefined, '缺少 engines.node')
+  assert(typeof manifest.engines?.node === 'string' && manifest.engines.node.length > 0, '缺少 engines.node')
+  assert(
+    typeof manifest.engines?.dsh === 'string' && /^\^?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(manifest.engines.dsh),
+    `engines.dsh 缺失或不是 semver 范围：${manifest.engines?.dsh}`,
+  )
   assert(manifest.repository?.url?.includes('github.com'), '缺少 GitHub repository.url')
-  return `${manifest.name}@${manifest.version}`
+  return `${manifest.name}@${manifest.version}（DSH ${manifest.engines.dsh}）`
 })
 
 check('入口 / 图标 / locale 导出指向真实文件', () => {
@@ -196,6 +200,18 @@ check('文档齐全', () => {
   const changelog = readText('CHANGELOG.md')
   assert(changelog.includes(`v${manifest.version}`), `CHANGELOG 未记录当前版本 v${manifest.version}`)
   return 'README.md, README.en.md, CHANGELOG.md, AGENTS.md, LICENSE'
+})
+
+check('版本号说明与清单一致', () => {
+  const version = manifest.version
+  const dsh = manifest.engines.dsh
+  for (const readme of ['README.md', 'README.en.md']) {
+    const source = readText(readme)
+    assert(source.includes(`version-${version}-`), `${readme} 的 Version 徽章不是 ${version}`)
+    assert(source.includes(`**v${version}**`), `${readme} 首行版本不是 v${version}`)
+    assert(source.includes(dsh), `${readme} 未写出 engines.dsh 支持的 DSH 版本 ${dsh}`)
+  }
+  return `v${version} / DSH ${dsh}`
 })
 
 check('仓库未泄漏本机敏感信息', () => {

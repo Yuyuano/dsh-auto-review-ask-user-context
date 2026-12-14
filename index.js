@@ -13,6 +13,12 @@
  * answered call. Nothing else observes the change: the main conversation, the
  * Session log, and the durable tool outcomes are untouched.
  *
+ * DSH 0.3 split Session lifecycle, state, and projections and deprecated the
+ * synchronous event read. The listener therefore keeps the waterfall's
+ * synchronous contract (it must return a stream, never a Promise) while reading
+ * the log through the asynchronous `readEvents()` inside the returned iterable;
+ * a host that only offers `snapshotEvents()` still works.
+ *
  * @module dsh-auto-review-ask-user-context
  */
 
@@ -45,9 +51,19 @@ function report(ctx, message, error) {
   }
 }
 
-/** Read every Session event, tolerating a Session that cannot be read. */
-function sessionEvents(session) {
+/**
+ * Read every Session event, tolerating a Session that cannot be read.
+ *
+ * DSH 0.3 exposes the asynchronous `readEvents()` and marks the synchronous
+ * `snapshotEvents()` deprecated, so prefer the former; the fallback keeps the
+ * bundle usable on a host that predates it.
+ */
+async function sessionEvents(session) {
   try {
+    if (typeof session.readEvents === 'function') {
+      const events = await session.readEvents()
+      return Array.isArray(events) ? events : []
+    }
     const events = session.snapshotEvents()
     return Array.isArray(events) ? events : []
   } catch {
@@ -56,11 +72,15 @@ function sessionEvents(session) {
 }
 
 /**
- * Rewrite one review request so its history carries the user's answers.
+ * Decide synchronously whether one request needs a rewrite and resolve the
+ * Session it belongs to.
  *
- * @returns the re-dispatchable options, or `undefined` when this request needs no rewrite.
+ * The pre-filter never reads the Session log, so a review whose visible history
+ * holds no question call costs nothing.
+ *
+ * @returns the Session and its review messages, or `undefined` when untouched.
  */
-function rewrite(ctx, options, purpose, toolNames, rewritten) {
+function candidate(ctx, options, purpose, toolNames, rewritten) {
   if (options === null || typeof options !== 'object') return undefined
   if (rewritten.has(options)) return undefined
   if (options.purpose !== purpose) return undefined
@@ -69,11 +89,20 @@ function rewrite(ctx, options, purpose, toolNames, rewritten) {
   if (!carriesQuestionCall(options.messages, toolNames)) return undefined
   const session = ctx.sessions.get(sessionId)
   if (session === undefined) return undefined
-  const events = sessionEvents(session)
+  return { session, messages: options.messages }
+}
+
+/**
+ * Splice the recorded answers into one review request.
+ *
+ * @returns the re-dispatchable options, or `undefined` when this request needs no rewrite.
+ */
+async function rewrite(options, selected, toolNames, rewritten) {
+  const events = await sessionEvents(selected.session)
   if (events.length === 0) return undefined
   const answers = collectAnswers(events, toolNames)
   if (answers.size === 0) return undefined
-  const messages = injectAnswers(options.messages, answers, toolNames)
+  const messages = injectAnswers(selected.messages, answers, toolNames)
   if (messages === undefined) return undefined
   const next = { ...options, messages }
   // Mark the replacement so the re-dispatched waterfall call resolves to the
@@ -99,14 +128,40 @@ export function apply(ctx, config = {}) {
   const rewritten = new WeakSet()
 
   ctx.on('llm/stream', (options, next) => {
-    let replacement
+    let selected
     try {
-      replacement = rewrite(ctx, options, purpose, toolNames, rewritten)
+      selected = candidate(ctx, options, purpose, toolNames, rewritten)
     } catch (error) {
       report(ctx, 'could not add the user\'s answers to an Auto review request', error)
       return next()
     }
-    if (replacement === undefined) return next()
-    return ctx.llm.stream(replacement)
+    if (selected === undefined) return next()
+    // `llm/stream` is a synchronous waterfall: the listener must return the
+    // stream itself, so the asynchronous Session read happens when the returned
+    // iterable is drained, not before it is returned.
+    return (async function* () {
+      let replacement
+      try {
+        replacement = await rewrite(options, selected, toolNames, rewritten)
+      } catch (error) {
+        report(ctx, 'could not add the user\'s answers to an Auto review request', error)
+        yield* next()
+        return
+      }
+      if (replacement === undefined) {
+        yield* next()
+        return
+      }
+      let stream
+      try {
+        stream = ctx.llm.stream(replacement)
+      } catch (error) {
+        // A host that refuses the re-dispatch still gets the unpatched review.
+        report(ctx, 'could not re-dispatch an Auto review request with the user\'s answers', error)
+        yield* next()
+        return
+      }
+      yield* stream
+    })()
   }, { global: true, prepend: true })
 }

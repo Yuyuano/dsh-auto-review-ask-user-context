@@ -14,6 +14,12 @@
  * main conversation, the Session log, and the reviewer's token/caching shape
  * stay as they are apart from the returned message array.
  *
+ * DSH 0.3 keeps those item shapes but adds two outcome forms this module must
+ * not mistake for an answer: a timed `ask_user_question` that expires returns a
+ * successful `{ pending: true, callId, message }` result, and a PTC sub-call
+ * still settles as `tool/ptc-dispatch` with the JSON-normalized arguments the
+ * reviewer pretty-prints for its `ptc-inner` history item.
+ *
  * @module dsh-auto-review-ask-user-context/answers
  */
 
@@ -35,6 +41,16 @@ function json(value) {
 /** Pairing key of one reviewed call and the answer its outcome recorded. */
 export function callKey(mode, argumentsText) {
   return `${mode}${SEPARATOR}${String(argumentsText)}`
+}
+
+/** Whether one recorded outcome is a timed question's "not answered yet" marker. */
+export function isPendingOutcome(text) {
+  try {
+    const value = JSON.parse(text)
+    return value !== null && typeof value === 'object' && !Array.isArray(value) && value.pending === true
+  } catch {
+    return false
+  }
 }
 
 /** Join the text blocks of one recorded outcome, or `undefined` when it has none. */
@@ -91,7 +107,7 @@ export function collectAnswers(events, toolNames = DEFAULT_TOOL_NAMES) {
         if (key === undefined) break
         waiting.delete('call' + SEPARATOR + String(callId))
         const text = outcomeText(message.content)
-        if (text !== undefined) record(key, text)
+        if (text !== undefined && !isPendingOutcome(text)) record(key, text)
         break
       }
       case 'tool/ptc-dispatch': {
@@ -99,7 +115,7 @@ export function collectAnswers(events, toolNames = DEFAULT_TOOL_NAMES) {
         // so its pretty-printed form is byte-identical to the reviewed call's.
         if (!names.has(data.name) || data.isError === true) break
         const text = outcomeText(data.content)
-        if (text !== undefined) record(callKey(PTC_INNER, json(data.arguments)), text)
+        if (text !== undefined && !isPendingOutcome(text)) record(callKey(PTC_INNER, json(data.arguments)), text)
         break
       }
       default:

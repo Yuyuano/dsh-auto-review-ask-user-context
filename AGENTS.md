@@ -29,14 +29,14 @@ the Session log, tool outcomes, permissions, the shipped DSH packages — must s
 
 | Path | Role |
 |---|---|
-| `index.js` | Host entry: `apply()`, the `llm/stream` listener, the `WeakSet` re-dispatch guard |
-| `answers.js` | Pure helpers: `collectAnswers`, `injectAnswers`, `carriesQuestionCall`, `callKey` |
+| `index.js` | Host entry: `apply()`, the synchronous `llm/stream` pre-filter, the lazy async Session read, the `WeakSet` re-dispatch guard |
+| `answers.js` | Pure helpers: `collectAnswers`, `injectAnswers`, `carriesQuestionCall`, `callKey`, `isPendingOutcome` |
 | `cordis.patch.yml` | Inserts the `auto-review-ask-user-context` row |
 | `locale/en.json`, `locale/zh.json` | `meta.title` and `meta.description` for the Plugins page |
 | `icon.svg` | Plugin icon |
 | `test/answers.test.mjs`, `test/plugin.test.mjs` | Focused checks, no test framework |
-| `scripts/validate.mjs` | Dependency-free package self-check (manifest, patch, locale, icon, imports, hygiene) |
-| `.github/workflows/ci.yml` | Syntax gate → self-check → pack-list check → test matrix (Node 20/22/24) |
+| `scripts/validate.mjs` | Dependency-free package self-check (manifest, version declarations, patch, locale, icon, imports, hygiene) |
+| `.github/workflows/ci.yml` | Syntax gate → self-check → pack-list check → test matrix (Node 24/26, the DSH 0.3 runtime lines) |
 | `.github/workflows/release.yml` | `v*` tag → test gate → version/tag check → `npm pack` → GitHub Release asset |
 | `README.md` | Chinese documentation, the primary one (badges, sections, tables) |
 | `README.en.md` | English mirror of the same structure |
@@ -65,7 +65,9 @@ step: the bundle is plain ESM JavaScript.
 - Identical questions asked twice are answered in order.
 - The answer item lands after the reviewed call and the final message stays last and byte-identical.
 - A review with no question call in it never reads the Session log.
-- A missing session or a thrown read returns the untouched request.
+- A missing session, a thrown read, or a failed re-dispatch returns the untouched request.
+- `readEvents()` is preferred over the deprecated synchronous `snapshotEvents()`; hosts without it still work.
+- A timed question's `{ pending: true }` timeout result never becomes an answer.
 - The listener is registered `{ global: true, prepend: true }` so a rewrite does not double-wrap
   other `llm/stream` listeners.
 
@@ -83,11 +85,17 @@ step: the bundle is plain ESM JavaScript.
 5. Do not add a `meta.detail` document to `locale/*.json` unless it contains exactly one feature
    image; `scripts/validate.mjs` rejects anything else and the Plugins page falls back to
    `README.md`.
+6. **Version declarations are verified, not aspirational.** `engines.dsh` names the DSH range the
+   bundle was actually checked against; re-read the installed DSH sources (review request shape,
+   Session API, question outcomes) before widening it. A release updates `package.json` `version`,
+   `CHANGELOG.md`, both README version badges and intro lines, and the `v*` tag together —
+   `npm run check` enforces that agreement.
 
 ## Releasing
 
 The version lives only in `package.json`; the tag must match it (`v<version>`), otherwise
-`release.yml` fails on purpose.
+`release.yml` fails on purpose. `engines.dsh` is bumped only in the same change that re-verifies the
+bundle against the new DSH release.
 
 ```sh
 # 1) bump "version" in package.json and add a CHANGELOG.md entry
@@ -104,6 +112,10 @@ or updates the GitHub Release with the `.tgz` attached. A manual `Release` run w
 ## Live verification
 
 A behavior change to the review request can only be proven in a real Auto review Session:
+
+> A change that only touches the Session read path still needs this re-run on the current DSH
+> release before claiming live verification. Source review plus unit tests are the fallback, and
+> they must be described as such.
 
 1. Pick a probe file that already exists **and was not created by the Session being reviewed**
    (a Session-created object is low risk under the reviewer's cleanup exception and proves

@@ -4,17 +4,16 @@ name: CI
 #   - 推送到 main
 #   - 任意 Pull Request
 #   - 手动运行（Actions 页面 "Run workflow"）
-# 只改文档的提交不需要跑测试，因此忽略 *.md 与 .gitignore / .gitattributes。
+# 文档也必须跑：scripts/validate.mjs 会校验 README/CHANGELOG 的版本号说明。
+# 只有 .gitignore / .gitattributes 这类不参与校验的文件被忽略。
 on:
   push:
     branches: [main]
     paths-ignore:
-      - '**.md'
       - '.gitignore'
       - '.gitattributes'
   pull_request:
     paths-ignore:
-      - '**.md'
       - '.gitignore'
       - '.gitattributes'
   workflow_dispatch:
@@ -87,7 +86,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ['20', '22', '24']
+        # DSH 0.3 只支持 Node 24.22.3+ 与 26.13.1+，测试矩阵跟随宿主
+        node: ['24', '26']
     steps:
       - uses: actions/checkout@v7
 

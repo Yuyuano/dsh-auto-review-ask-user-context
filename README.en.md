@@ -1,15 +1,16 @@
 # 🛡️ DSH auto review user answers
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
-![Node](https://img.shields.io/badge/node-%E2%89%A520-brightgreen)
-![DSH](https://img.shields.io/badge/DSH-plugin-4f46e5)
+![Node](https://img.shields.io/badge/node-%E2%89%A524.22.3-brightgreen)
+![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.1-4f46e5)
+![Version](https://img.shields.io/badge/version-0.2.0-green.svg)
 ![npm](https://img.shields.io/npm/v/dsh-auto-review-ask-user-context)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 [![CI](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml)
 [![Release](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml)
 
-**v0.1.0** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [中文](README.md)
+**v0.2.0** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [中文](README.md)
 
 ---
 
@@ -17,7 +18,7 @@ A **DeepSeek Harness (DSH)** bundle that adds the user's `ask_user_question` ans
 [Auto review](https://github.com/deepseek-ai/deepseek-harness) reviewer's context, so an
 authorization the user already gave is not denied as missing.
 
-Host-only: no UI, no third-party dependencies, about 200 lines of plain JavaScript. It never
+Host-only: no UI, no third-party dependencies, about 400 lines of plain JavaScript. It never
 modifies the shipped DSH packages — it only listens to the public `llm/stream` waterfall and reads
 a live Session through the public `sessions` service — and it **adds no model requests**: it
 extends the existing review request, and only when that Session really contains a reviewed question
@@ -49,6 +50,31 @@ answer to `ask_user_question`, which reaches the agent as an ordinary tool resul
 | The authorization names file A, the agent switches to file B | ❌ always denied | ✅ reviewer notices the scope mismatch → still denied |
 | An ordinary review (no question asked) | normal | normal (no Session read, nothing injected) |
 
+### 🧩 Versions and compatibility
+
+DSH checks a bundle's **`engines.dsh`** when activating it: a version outside the range skips the
+bundle instead of loading it and failing later. This repository declares:
+
+```json
+{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": "^0.3.0-rc.1" } }
+```
+
+| Plugin version | DSH version | Notes |
+|---------|----------|------|
+| **`0.2.0` (current)** | **`^0.3.0-rc.1`** | Checked against the **DSH 0.3.0-rc.1** review request and Session APIs: reads through the 0.3 asynchronous `readEvents()` (with a `snapshotEvents()` fallback) and ignores the pending result a timed question returns on timeout |
+| `0.1.0` (published on npm) | undeclared (loads on any version) | First release, written for and live-verified on DSH 0.2.x; still uses the synchronous `snapshotEvents()` and does not filter timed pending results |
+
+- **What `^0.3.0-rc.1` accepts**: `0.3.0-rc.1`, the future stable `0.3.0`, and `0.3.x` patch releases — but
+  **not** an unverified `0.4.0`. Supporting a new release means re-checking the review request shape
+  against it and updating `engines.dsh`.
+- **Node.js**: DSH 0.3.0 requires Node **24.22.3+** (24.x line) or **26.13.1+** (26.x line); this
+  package's `engines.node` matches that range. The limit comes from the host, not from this plugin's syntax.
+- **Auto review integration**: the profile must carry `@deepseek-ai/dsh-experimental-auto-review` and the
+  Session must run in **Auto review** mode; otherwise this bundle does nothing.
+- **Version rules**: `package.json` `version` is the only source of truth. A release also updates
+  `CHANGELOG.md`, both README badges and intro lines, and pushes the matching `v*` tag.
+  `npm run check` verifies all of these against the manifest and `engines.dsh`.
+
 ### 📦 Install
 
 The bundle ships a `dsh.bundle.patch` that inserts the `auto-review-ask-user-context` row.
@@ -69,18 +95,19 @@ dsh plugin --profile desktop add ./dsh-auto-review-ask-user-context
 A local directory install is linked, so keep the directory in place. The row id is
 `auto-review-ask-user-context`.
 
-**npm (published 0.1.0)**
+**npm**
 
 ```bash
 # Prebuilt install from the registry: no allowBuilds approval step
 dsh plugin --profile desktop add dsh-auto-review-ask-user-context
 
-# Or check the version first
+# Check which version npm actually has (the repository is at 0.2.0)
 npm view dsh-auto-review-ask-user-context version
 ```
 
-> Published on the official npm registry (`0.1.0`), already mirrored by npmmirror; see
-> [PUBLISHING.md](PUBLISHING.md) for details and later releases.
+> `0.1.0` is published on the official npm registry and already mirrored by npmmirror; the repository's
+> `0.2.0` release steps are in [PUBLISHING.md](PUBLISHING.md). `0.1.0` declares no `engines.dsh`, so it
+> still loads on DSH 0.3, but without this release's 0.3 adaptations.
 
 > Requirements: a profile that ships the experimental Auto review integration
 > (`@deepseek-ai/dsh-experimental-auto-review`) and a Session whose permission mode is
@@ -108,8 +135,8 @@ Defaults are fine; override the row in the profile's `cordis.patch.yml`:
 Zero dependencies, plain Node:
 
 ```bash
-node test/answers.test.mjs   # pure logic: extract / pair / splice / pre-filter (10 cases)
-node test/plugin.test.mjs    # wiring: apply() + the llm/stream waterfall (10 cases)
+node test/answers.test.mjs   # pure logic: extract / pair / splice / pre-filter (12 cases)
+node test/plugin.test.mjs    # wiring: apply() + the llm/stream waterfall (13 cases)
 
 npm test                     # both of the above
 npm run check                # package self-check (same as CI)
@@ -120,17 +147,22 @@ Covered invariants:
 - native answers pair on the raw logged arguments string, PTC answers on the pretty-printed JSON the
   reviewer shows;
 - failed, errored, or cancelled outcomes never become answers;
+- **the `{ pending: true }` result a timed question returns on timeout never becomes an answer**;
 - the same question asked twice is answered in order;
 - the item lands after its call and the final (pending) message stays byte-identical;
 - a review with no question call never reads the Session log;
 - a missing session or a thrown read returns the untouched request (fail-open);
+- the 0.3 asynchronous `readEvents()` is preferred; a host that only offers synchronous
+  `snapshotEvents()` still works;
+- `llm/stream` is a **synchronous waterfall**: the listener must return an AsyncIterable synchronously,
+  and the Session read happens when the stream is drained;
 - the listener registers `{ global: true, prepend: true }`, so a rewrite never double-wraps other
   `llm/stream` listeners.
 
 ### ✅ Live verification
 
-Three cases in one real Auto review Session. The probe files were created **outside** the reviewed
-Session, so the "session-created cleanup" low-risk exception could not apply:
+**DSH 0.2.x**: three cases in one real Auto review Session. The probe files were created **outside**
+the reviewed Session, so the "session-created cleanup" low-risk exception could not apply:
 
 | # | Scenario | Observed |
 |:-:|------|----------|
@@ -141,14 +173,19 @@ Session, so the "session-created cleanup" low-risk exception could not apply:
 Cases B and C are the direct evidence: that text exists only inside the dropped tool outcome, yet
 the reviewer quotes it — and it does not extend one authorization to another target.
 
+**DSH 0.3.0-rc.1**: `snapshotAutoReview()`, `reviewMessages()`, `REVIEW_POLICY`, and `ctx.sessions` /
+`readEvents()` were checked against the installed package sources, and the unit tests cover the 0.3
+asynchronous read and the timed pending result; **a live Auto review re-run is still pending**, because
+it needs the Session switched to Auto review and fresh out-of-session probe files.
+
 ### 📁 Layout
 
 ```
 dsh-auto-review-ask-user-context/
-├── index.js                     # host entry: apply(), llm/stream listener, re-dispatch guard
-├── answers.js                   # pure helpers: extraction, splice, cheap pre-filter
+├── index.js                     # host entry: apply(), llm/stream listener, async Session read, re-dispatch guard
+├── answers.js                   # pure helpers: extraction, splice, cheap pre-filter, pending filter
 ├── cordis.patch.yml             # inserts the auto-review-ask-user-context row
-├── package.json                 # bundle manifest (dsh.bundle.patch) + scripts + release metadata
+├── package.json                 # bundle manifest (dsh.bundle.patch + engines.dsh) + scripts + release metadata
 ├── locale/{en,zh}.json          # Plugins page title and description
 ├── icon.svg                     # plugin icon
 ├── test/{answers,plugin}.test.mjs
@@ -157,6 +194,8 @@ dsh-auto-review-ask-user-context/
 ├── README.md / README.en.md     # Chinese (primary) / English
 ├── CHANGELOG.md
 ├── AGENTS.md                    # working contract for agents editing this repository
+├── PUBLISHING.md                # npm publishing + community catalog rules and steps
+├── market/                      # staging copy of the awesome-dsh-plugin entry (never shipped)
 ├── LICENSE
 └── .gitignore / .gitattributes
 ```
@@ -165,12 +204,14 @@ dsh-auto-review-ask-user-context/
 
 | Workflow | Trigger | Contents |
 |------|------|------|
-| [`ci.yml`](.github/workflows/ci.yml) | push to `main`, any PR, manual | `node --check` syntax gate → `scripts/validate.mjs` self-check → `npm pack --dry-run` file-list check → 20 tests on Node 20/22/24; `main` pushes also produce the `.tgz` artifact |
+| [`ci.yml`](.github/workflows/ci.yml) | push to `main`, any PR, manual | `node --check` syntax gate → `scripts/validate.mjs` self-check → `npm pack --dry-run` file-list check → 25 tests on Node 24/26; `main` pushes also produce the `.tgz` artifact |
 | [`release.yml`](.github/workflows/release.yml) | `v*` tag, manual (optional release) | test gate (no release on failure) → version/tag consistency check → `npm pack` → Actions artifact → create or update the GitHub Release asset |
 
 Release flow (the version lives only in `package.json`):
 
 ```bash
+# 1) bump "version" in package.json, add the CHANGELOG entry, and confirm engines.dsh matches the verified DSH version
+# 2) commit, tag, push — CI packs the bundle and creates the Release
 git commit -am "chore(release): v0.2.0"
 git tag v0.2.0
 git push origin main --tags
@@ -184,7 +225,7 @@ git push origin main --tags
 pull request with one YAML file in that repository.
 
 - The ready entry lives at [market/Yuyuano__dsh-auto-review-ask-user-context.yml](market/Yuyuano__dsh-auto-review-ask-user-context.yml)
-  (`category: security`; the repo already carries the `dsh-plugin` topic and must be one day old before submitting).
+  (`category: security`; the repo already carries the `dsh-plugin` topic and passed the one-day age gate).
 - An npm package is optional but recommended: market installs then use the prebuilt package and skip the
   `allowBuilds` approval, and the `repository` field links the package to the entry automatically.
 - The full rules, the rename/publish steps, post-publish verification, and the two fallbacks (a GitHub
@@ -200,14 +241,20 @@ pull request with one YAML file in that repository.
   behavior is simply the unpatched one.
 - **Bounded injection**: never after the final message, and never for calls that left the visible
   surface, so stale authorizations cannot look recent.
+- **No fabricated answers**: a timed question's pending timeout result and failed/cancelled outcomes
+  never become user authorizations.
 - **Semantics of the injected item**: `role: user-instruction` with `source.kind: user`, carrying the
   raw answer text. If a user answers a misleadingly phrased question without reading it, the
   reviewer honors that answer's literal scope — the same authority `ask_user_question` already
   grants before this bundle exists.
-- **Out of scope**: approval prompts and other authorization channels; timed (`mode: timed`) late
-  answers already enter the Session as user messages and are never duplicated.
-- **Version fragility**: if a future DSH release changes the review request shape, the bundle falls
-  back to unpatched behavior instead of breaking the reviewer.
+- **Out of scope**: approval prompts and other authorization channels. In DSH 0.3, a **late answer** in
+  timed (`mode: timed`) sessions enters the Session as a `source.kind: user-question-reply` user message;
+  the reviewer sees it but keeps it as a `fact` (it cannot authorize a medium action on its own). This
+  bundle neither duplicates it nor promotes its role; the blocking mode used by the shipped presets is
+  the recommended setup.
+- **Version gate**: `engines.dsh` skips this bundle at activation on an incompatible DSH version. If a
+  future DSH release changes the review request shape, the bundle falls back to unpatched behavior
+  instead of breaking the reviewer.
 
 ### 🧠 Implementation notes
 
@@ -216,22 +263,30 @@ pull request with one YAML file in that repository.
   exactly once.
 - **Match**: `purpose === 'auto-review'` plus a `sessionId`; `carriesQuestionCall()` string-filters the
   messages first, so a review without a question call never reads the Session log.
+- **Synchronous waterfall, asynchronous read**: a waterfall listener must return the stream itself, not a
+  Promise. After the synchronous pre-filter hits, the listener returns an async generator that awaits
+  `session.readEvents()` only when drained, then re-dispatches with `ctx.llm.stream(replacement)`.
+- **Session read**: `readEvents()` first (the 0.3 asynchronous API, not deprecated); hosts without it fall
+  back to the synchronous `snapshotEvents()`.
 - **Identity**: native calls use the raw logged arguments string, PTC sub-calls use
-  `JSON.stringify(arguments, null, 2)` — byte-identical to what the reviewer displays.
+  `JSON.stringify(arguments, null, 2)` — byte-identical to what the reviewer displays. 0.3 still renders
+  PTC history from the same JSON-normalized arguments recorded by `tool/ptc-dispatch-start`.
 - **Item shape**: the reviewer's own vocabulary — `{ kind: 'user-message', role: 'user-instruction',
   source: { kind: 'user' }, content: [{ type: 'text', text }] }`.
 - **Recursion guard**: the rewritten options object goes into a `WeakSet`; the nested dispatch calls
   `next()` instead of rewriting again.
 - **Zero dependencies**: `index.js` imports only `./answers.js`, which imports nothing, so the bundle
   also resolves when installed from a linked local directory.
-- **Runtime**: plain ESM JavaScript, Node ≥ 20; the plugin is platform-neutral (verification was done
-  on Windows with DSH Desktop).
+- **Runtime**: plain ESM JavaScript, Node ≥ 24.22.3 (following DSH 0.3); the plugin is platform-neutral
+  (verification was done on Windows with DSH Desktop).
 
 ### 🛠️ Roadmap
 
+- [ ] Extract a timed-mode late answer (`user-question-reply`) into a `user-instruction` item
 - [ ] Cover the approval-prompt channel as well
+- [ ] Re-run the live A/B/C verification on DSH 0.3.0-rc.1 (only source review and unit tests so far)
 - [ ] Add a 640×300 feature image so the Plugins page can use `meta.detail` again
-- [ ] Publish to npm / a DSH plugin market for `dsh plugin add <name>`
+- [ ] Publish 0.2.0 to npm and submit the `market/` entry to `awesome-dsh-plugin`
 - [ ] Optional debug switch that prints the reviewer context snapshot
 - [ ] CI matrix on macOS and Linux runners
 
@@ -251,7 +306,7 @@ code.
 Issues and pull requests are welcome. Before submitting:
 
 ```bash
-npm test        # 20 checks
+npm test        # 25 checks
 npm run check   # the same package self-check CI runs
 ```
 
