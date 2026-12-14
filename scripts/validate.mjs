@@ -214,6 +214,19 @@ check('版本号说明与清单一致', () => {
   return `v${version} / DSH ${dsh}`
 })
 
+check('发布工作流使用 OIDC 且不依赖 token', () => {
+  const workflow = readText('.github/workflows/publish.yml')
+  const code = workflow
+    .split('\n')
+    .filter(line => !/^\s*#/.test(line))
+    .join('\n')
+  assert(/^on:/m.test(code), 'publish.yml 缺少触发配置')
+  assert(/id-token:\s*write/.test(code), 'publish.yml 缺少 id-token: write（OIDC 发布必需）')
+  assert(/npm publish/.test(code), 'publish.yml 未调用 npm publish')
+  assert(!/NODE_AUTH_TOKEN|NPM_TOKEN|\$\{\{\s*secrets\./.test(code), 'publish.yml 不应依赖 npm token / secrets')
+  return '.github/workflows/publish.yml'
+})
+
 check('仓库未泄漏本机敏感信息', () => {
   const selfPath = 'scripts/validate.mjs'
   const forbidden = [

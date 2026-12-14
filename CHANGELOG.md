@@ -2,6 +2,13 @@
 
 `dsh-auto-review-ask-user-context` 的版本变更记录。版本号与 `package.json` 的 `version` 保持同一序列；发版时同步更新两个 README 的徽章与首行、本文件的条目，并推送同名 `v*` 标签。`engines.dsh` 记录的是实际核对过的 DSH 版本范围，DSH 升级后必须先按新版本核对评审请求结构再更新它。
 
+## 未发布
+
+### 工程 / CI
+
+- **新增 `publish.yml`（npm Trusted Publishing / OIDC 自动发布）**：推送 `v*` 标签（或手动发布 Release、手动运行）时，先跑语法闸门、包自检与 25 项测试，再用 `id-token: write` 换取 npm 的短期发布凭证执行 `npm publish --provenance`；仓库不需要保存 `NPM_TOKEN`，也不需要交互式 2FA。版本已存在于 npm 时自动跳过，手动补发 / Release 重跑不会因重复发布而失败。
+- **README、AGENTS.md、PUBLISHING.md 同步 OIDC 发布流程**；`scripts/validate.mjs` 增加发布工作流自检：`publish.yml` 必须存在、声明 `id-token: write`、调用 `npm publish`，且不能依赖 npm token。
+
 ## v0.2.0（2026-12-14）
 
 ### 适配 DSH 0.3.0-rc.1

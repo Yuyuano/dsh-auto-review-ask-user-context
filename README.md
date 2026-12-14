@@ -9,6 +9,7 @@
 
 [![CI](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml)
 [![Release](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml)
+[![Publish](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml)
 
 **v0.2.0** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [English](README.en.md)
 
@@ -195,6 +196,7 @@ dsh-auto-review-ask-user-context/
 ├── .github/
 │   ├── workflows/ci.yml         # 静态检查 + 包自检 + 测试矩阵 + 打包自检
 │   ├── workflows/release.yml    # 推送 v* 标签 → 测试闸门 → npm pack → GitHub Release
+│   ├── workflows/publish.yml    # 推送 v* 标签 → 测试闸门 → OIDC 发布到 npm（免 token）
 │   └── dependabot.yml           # GitHub Actions 版本自动升级
 ├── README.md / README.en.md     # 中文（主）/ 英文文档
 ├── CHANGELOG.md                 # 版本变更记录
@@ -211,19 +213,24 @@ dsh-auto-review-ask-user-context/
 |--------|------|------|
 | [`ci.yml`](.github/workflows/ci.yml) | 推送到 `main`、任意 PR、手动 | `node --check` 语法闸门 → `scripts/validate.mjs` 包自检 → `npm pack --dry-run` 文件清单核对 → Node 24/26 矩阵跑 25 项测试；`main` 上有新提交时额外产出 `.tgz` 供下载核对 |
 | [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签、手动（可选创建 Release） | 测试闸门（不过不发版）→ 版本号一致性检查 → `npm pack` 生成 bundle 包 → 上传 Actions 产物 → 创建 / 补传 GitHub Release 资产 |
+| [`publish.yml`](.github/workflows/publish.yml) | 推送 `v*` 标签、手动发布 Release、手动 | 测试闸门 → 版本 / 标签一致性检查 → 版本已存在则跳过 → 用 npm Trusted Publishing（OIDC，`id-token: write`）执行 `npm publish --provenance`；不需要 `NPM_TOKEN` 或 2FA |
 
 **发版流程**（版本号只改 `package.json` 的 `version`）：
 
 ```bash
 # 1) 改 package.json 的 version，并在 CHANGELOG.md 记录本次变更；确认 engines.dsh 已按验证过的 DSH 版本更新
-# 2) 提交后打标签推送，CI 自动打包并创建 Release
+# 2) 提交后打标签推送：CI 跑测试，release.yml 创建 GitHub Release，publish.yml 通过 OIDC 自动发 npm
 git commit -am "chore(release): v0.2.0"
 git tag v0.2.0
 git push origin main --tags
 ```
 
 也可以在 Actions 页面手动运行 `Release`：不勾选 `make_release` 时只跑测试闸门并产出 Actions 产物（14 天），
-勾选后才会创建 / 更新 Release。
+勾选后才会创建 / 更新 Release。`Publish` 同样支持手动运行，用于补发；目标版本已存在于 npm 时会自动跳过。
+
+> npm 发布使用 **Trusted Publishing（OIDC）**：GitHub Actions 用短期身份向 npm 换取发布凭证，仓库里不保存
+> `NPM_TOKEN`。一次性配置（npm 包 Settings → Trusted publishing：仓库 + 工作流文件名 `publish.yml`）见
+> [PUBLISHING.md](PUBLISHING.md)。
 
 ### 📤 发布到 npm 与插件市场
 
@@ -234,6 +241,7 @@ git push origin main --tags
 - 可直接投稿的条目已备好：[market/Yuyuano__dsh-auto-review-ask-user-context.yml](market/Yuyuano__dsh-auto-review-ask-user-context.yml)
   （`category: security`；仓库 `dsh-plugin` topic 已加，且已满足 1 天仓库年龄门槛）。
 - npm 包为可选项，但推荐：市场一键安装走预构建包，免 `allowBuilds` 构建授权；`repository` 字段会自动把包与条目关联。
+  推送 `v*` 标签后由 [`publish.yml`](.github/workflows/publish.yml) 通过 OIDC 自动发布并生成 provenance，无需手动 `npm publish`。
 - 完整规则、改名与发布步骤、发布后验证、以及「不发 npm 时用 GitHub Release 的 `.tgz`」「自建索引」两条备选路线见
   [PUBLISHING.md](PUBLISHING.md)。
 

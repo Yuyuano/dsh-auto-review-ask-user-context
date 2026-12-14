@@ -1,0 +1,94 @@
+name: Publish
+
+# 通过 npm Trusted Publishing（OIDC）自动发布到 npm：不需要 NPM_TOKEN，也不需要交互式 2FA。
+#
+# 一次性前置（在 npmjs.com 上完成，不在仓库里）：
+#   包 Settings → Trusted publishing → GitHub Actions
+#   仓库：Yuyuano/dsh-auto-review-ask-user-context
+#   工作流文件名：publish.yml（必须与仓库内文件名完全一致，含 .yml）
+#   动作：必须允许 npm publish。2026-09-03 之后新建的配置默认只允许 npm stage publish，
+#         需要在配置里勾选直接发布，否则本工作流会收到 403。
+#   如果配置里填了 Environment，需要在本工作流补一个同名的 environment:。
+#
+# 触发方式：
+#   - 推送 v* 标签（本仓库的发版方式）：跑完测试闸门后直接发布
+#   - 在 GitHub 页面手动发布 Release（提示：release.yml 用 GITHUB_TOKEN 创建的 Release
+#     不会触发本工作流，自动发布依靠上面的标签触发；手动发布 Release 作为补发入口）
+#   - Actions 页面手动运行（补发 / 修复）
+on:
+  push:
+    tags: ['v*']
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC 核心：换取 npm 的短期发布凭证
+
+concurrency:
+  group: publish-npm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: 测试闸门 · OIDC 发布
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          # Trusted Publishing 要求 Node >= 22.14 且 npm >= 11.5.1；
+          # 本包 engines.node 也要求 24.22.3+，因此用 24。
+          # （示例里的 Node 20 自带 npm 10，无法使用 OIDC 发布。）
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: npm 版本检查（OIDC 发布要求 >= 11.5.1）
+        run: |
+          node -e "const v=require('node:child_process').execSync('npm --version').toString().trim(); const [major, minor]=v.split('.').map(Number); if (major<11 || (major===11 && minor<5)) { console.error('npm '+v+' 过旧：Trusted Publishing 要求 npm >= 11.5.1'); process.exit(1) } console.log('npm '+v)"
+
+      - name: 语法闸门（node --check）
+        run: |
+          for file in index.js answers.js scripts/validate.mjs test/*.mjs; do
+            echo "checking $file"
+            node --check "$file"
+          done
+
+      - name: 包自检（清单 / patch / locale / 版本号 / 脱敏）
+        run: node scripts/validate.mjs
+
+      - name: 单元测试（纯逻辑 + 装配）
+        run: |
+          node test/answers.test.mjs
+          node test/plugin.test.mjs
+
+      - name: 版本 / 标签一致性检查
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          version="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "v$version" ]; then
+            echo "::error::标签 $tag 与 package.json 的 version ($version) 不一致，请同步后重新打标签"
+            exit 1
+          fi
+          echo "标签与版本一致：$tag"
+
+      - name: 判断该版本是否已发布
+        id: state
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if npm view "$name@$version" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "already=true" >> "$GITHUB_OUTPUT"
+            echo "npm 上已有 $name@$version，跳过发布（Release 补发 / 手动重跑不会报错）"
+          else
+            echo "already=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 发布到 npm（Trusted Publishing / OIDC + provenance）
+        if: steps.state.outputs.already == 'false'
+        run: npm publish --provenance --access public

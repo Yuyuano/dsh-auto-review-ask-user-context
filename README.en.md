@@ -9,6 +9,7 @@
 
 [![CI](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml)
 [![Release](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml)
+[![Publish](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml)
 
 **v0.2.0** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [中文](README.md)
 
@@ -199,7 +200,7 @@ dsh-auto-review-ask-user-context/
 ├── icon.svg                     # plugin icon
 ├── test/{answers,plugin}.test.mjs
 ├── scripts/validate.mjs         # package self-check
-├── .github/workflows/{ci,release}.yml, .github/dependabot.yml
+├── .github/workflows/{ci,release,publish}.yml, .github/dependabot.yml
 ├── README.md / README.en.md     # Chinese (primary) / English
 ├── CHANGELOG.md
 ├── AGENTS.md                    # working contract for agents editing this repository
@@ -215,16 +216,25 @@ dsh-auto-review-ask-user-context/
 |------|------|------|
 | [`ci.yml`](.github/workflows/ci.yml) | push to `main`, any PR, manual | `node --check` syntax gate → `scripts/validate.mjs` self-check → `npm pack --dry-run` file-list check → 25 tests on Node 24/26; `main` pushes also produce the `.tgz` artifact |
 | [`release.yml`](.github/workflows/release.yml) | `v*` tag, manual (optional release) | test gate (no release on failure) → version/tag consistency check → `npm pack` → Actions artifact → create or update the GitHub Release asset |
+| [`publish.yml`](.github/workflows/publish.yml) | `v*` tag, manually published Release, manual | test gate → version/tag consistency check → skip when the version already exists → `npm publish --provenance` through npm Trusted Publishing (OIDC, `id-token: write`); no `NPM_TOKEN` or 2FA needed |
 
 Release flow (the version lives only in `package.json`):
 
 ```bash
 # 1) bump "version" in package.json, add the CHANGELOG entry, and confirm engines.dsh matches the verified DSH version
-# 2) commit, tag, push — CI packs the bundle and creates the Release
+# 2) commit, tag, push — CI runs the tests, release.yml creates the Release, publish.yml publishes to npm via OIDC
 git commit -am "chore(release): v0.2.0"
 git tag v0.2.0
 git push origin main --tags
 ```
+
+The `Publish` workflow can also be dispatched manually to repair a release; it skips automatically when the
+target version already exists on npm.
+
+> npm publishing uses **Trusted Publishing (OIDC)**: GitHub Actions exchanges a short-lived identity for an npm
+> publish credential, so the repository stores no `NPM_TOKEN`. The one-time configuration (npm package
+> Settings → Trusted publishing: repository + workflow filename `publish.yml`) is documented in
+> [PUBLISHING.md](PUBLISHING.md).
 
 ### 📤 npm and the plugin market
 
@@ -237,6 +247,8 @@ pull request with one YAML file in that repository.
   (`category: security`; the repo already carries the `dsh-plugin` topic and passed the one-day age gate).
 - An npm package is optional but recommended: market installs then use the prebuilt package and skip the
   `allowBuilds` approval, and the `repository` field links the package to the entry automatically.
+  Pushing a `v*` tag makes [`publish.yml`](.github/workflows/publish.yml) publish it through OIDC with
+  provenance automatically, with no manual `npm publish`.
 - The full rules, the rename/publish steps, post-publish verification, and the two fallbacks (a GitHub
   Release `.tgz`, or your own index JSON) are in [PUBLISHING.md](PUBLISHING.md).
 
