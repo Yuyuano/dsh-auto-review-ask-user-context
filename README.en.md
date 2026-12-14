@@ -205,7 +205,8 @@ dsh-auto-review-ask-user-context/
 ├── .github/workflows/{ci,release,publish}.yml, .github/dependabot.yml
 ├── README.md / README.en.md     # Chinese (primary) / English
 ├── CHANGELOG.md
-├── AGENTS.md                    # working contract for agents editing this repository
+├── AGENTS.md                    # agent entry point (Project Overview / Commands / Guardrails / Context Routing)
+├── docs/agent-guides/           # development, release and live-verification guides routed from AGENTS.md
 ├── PUBLISHING.md                # npm publishing + community catalog rules and steps
 ├── market/                      # staging copy of the awesome-dsh-plugin entry (never shipped)
 ├── LICENSE
@@ -333,7 +334,7 @@ npm test        # 25 checks
 npm run check   # the same package self-check CI runs
 ```
 
-Keep `README.md` and `README.en.md` in sync, and keep the five golden rules in `AGENTS.md` intact.
+Keep `README.md` and `README.en.md` in sync, and follow the Global Guardrails in `AGENTS.md`.
 
 ### 📧 Contact
 

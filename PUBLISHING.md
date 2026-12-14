@@ -52,7 +52,7 @@ PR 描述建议一句话说明「补的是 Auto review 评审上下文，属于 
 | 项 | 状态 |
 |---|---|
 | 包名 `dsh-auto-review-ask-user-context`（无 scope，与仓库同名） | ✅ 已改：`package.json.name`、`cordis.patch.yml` 行 `name:` 一致，本机已按新名重装 |
-| `private: true` | ✅ 已移除（与 AGENTS.md 第 4 条一致） |
+| `private: true` | ✅ 已移除（遵循 AGENTS.md 的发布约束） |
 | `repository` 指回本仓库 | ✅ `git+https://github.com/Yuyuano/dsh-auto-review-ask-user-context.git` |
 | 发布凭据 | ✅ 已切到 **npm Trusted Publishing（OIDC）**：`publish.yml` 用 `id-token: write` 换短期凭证，仓库不保存 `NPM_TOKEN` |
 | 发布 | ✅ `0.1.0`（2026-12-08，手动）、`0.2.0`（2026-12-14，staged 后手动批准）、`0.2.1`（首个 OIDC 自动发布）均已发布到 npm 官方源 |

@@ -202,7 +202,8 @@ dsh-auto-review-ask-user-context/
 │   └── dependabot.yml           # GitHub Actions 版本自动升级
 ├── README.md / README.en.md     # 中文（主）/ 英文文档
 ├── CHANGELOG.md                 # 版本变更记录
-├── AGENTS.md                    # Agent 工作约定（改这个仓库前必读）
+├── AGENTS.md                    # Agent 规范入口（Project Overview / Commands / Guardrails / Context Routing）
+├── docs/agent-guides/           # 开发、发版、真机验证细则（由 AGENTS.md 路由）
 ├── PUBLISHING.md                # npm 发布 / 插件市场收录规则与步骤
 ├── market/                      # 投稿到 awesome-dsh-plugin 的条目暂存（不进入 npm 包）
 ├── LICENSE                      # MIT
@@ -314,7 +315,7 @@ npm test        # 25 项测试
 npm run check   # 包自检（CI 同款）
 ```
 
-并保持 README/README.en.md 同步、`AGENTS.md` 中的五条铁律不被破坏。提交 PR 后 GitHub Actions 会自动跑同一套检查。
+并保持 README/README.en.md 同步、遵守 `AGENTS.md` 的 Global Guardrails。提交 PR 后 GitHub Actions 会自动跑同一套检查。
 
 ### 📧 联系
 
