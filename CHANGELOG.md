@@ -2,30 +2,43 @@
 
 `dsh-auto-review-ask-user-context` 的版本变更记录。版本号与 `package.json` 的 `version` 保持同一序列；发版时同步更新两个 README 的徽章与首行、本文件的条目，并推送同名 `v*` 标签。`engines.dsh` 的下限记录实际核对过的 DSH 版本；当前按维护要求只设下限 `>=0.3.0-rc.1`、不设上界，后续版本会直接加载，DSH 升级后仍应先核对评审请求结构。
 
-## v0.2.2（2026-12-14）
+## v0.2.2（2026-12-20）
 
-> DSH 0.3.0-rc.2 兼容性版本：运行逻辑与 0.2.1 完全相同（`index.js` / `answers.js` 未改动）；已核对 rc.2 的发布说明、升级指南与相关源码，并按维护要求把 `engines.dsh` 放宽为只设下限 `>=0.3.0-rc.1`。
+> 授权补全版本：补上 timed 迟到回答与审批弹窗的一次性批准，修复重复调用错配，并增加调试快照与增量 Session 读取；已对照 DSH 0.3.0-rc.4。
 
-### 适配 DSH 0.3.0-rc.2
+### 新增
 
-- **版本门禁放宽为 `engines.dsh: >=0.3.0-rc.1`**：由 `^0.3.0-rc.1` 改为只设下限，接受 `0.3.0-rc.1`、`0.3.0-rc.2` 及其后的所有 DSH 版本（包括尚未逐一核对过的 `0.4.0` 等未来版本），不再设上界。`engines.node` 保持 `^24.22.3 || >=26.13.1`。
-- **核对官方发布说明与升级指南**：v0.3.0-rc.2 的[官方 Release](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2)只包含 Computer Use 内置插件配置、npm 版 CUA 辅助程序签名、旧 `agents` 配置启动修复、会话面板展开修复与 `cua-mcp` 模板；本机 rc.2 自带升级指南中，rc.1 → rc.2 的条目只有 Computer Use 内置化（`cua-bundle-retired`），rc.2 之后的条目只涉及旧 CUA 构建产物清理（`cua-native-cleanup`），均不涉及本插件的接入面。
-- **逐项比较 rc.1 → rc.2 相关源码**：`dsh-experimental-auto-review`、`dsh-llm`、`dsh-session`、`dsh-session-store`、`dsh-tool-ask-user`、`dsh-user-questions`、`dsh-tool-registry-ptc`、`dsh-plugin-manager` 与 `plugin-compatibility` 的关键源码逐字节一致；`dsh-tools/src/contracts.ts` 只有一处文档链接改动，`agent-loop` 的变更只处理旧 `agents` 配置文件。评审请求仍为 `purpose: 'auto-review'` + `sessionId`，Session 事件与 `readEvents()` 结构未变，因此**无需改动运行代码**。
+- **timed 迟到回答进入评审**：DSH 把窗口关闭后的用户回答记录为 `source.kind: user-question-reply` 的 `user/message`（载荷 `answer_to_pending_question`），Auto review 原本只当它是 `fact`。现在校验来源 `callId`、工具名与载荷后，把该历史条目的 `role` 提升为 `user-instruction`（不重复插入）。
+- **审批弹窗通道**：读取 `approval/asked` → `approval/decided` 审计对，仅采纳 `outcome: allowed-once`，按 `callId` + 工具名找回对应调用后，在它后面插入明确写着“只覆盖当次调用”的 `user-instruction` 条目。`rejected` / `cancelled` / `unavailable` 都不算授权。
+- **评审上下文快照调试开关**：配置 `debug: true` 时用 `logger.info` 输出最终评审请求快照（`changed` / `purpose` / `sessionId` / `messageCount` / `messages`）。默认关闭；开启后日志会包含完整用户文本，只应本地排查时使用。
+- **Session 日志增量读取**：宿主有 `session.seq` 时，用 `readEvents(fromSeq, toSeq)` 只读新增范围，并按 Session 用 `WeakMap` 缓存事件与派生槽位；没有 `seq` 或范围读取不匹配时回退全量读取。
+- **插件页功能图**：`locale/*.json` 新增 `meta.detail`，附 `docs/DETAIL.md` / `docs/DETAIL.zh.md` 与 640×300 的 `docs/preview.svg`；`package.json.files` 与 CI 的打包清单同步。
+- **CI 测试矩阵**：单元测试增加 Ubuntu / Windows / macOS × Node 24 / 26 的六格矩阵。
+
+### 修复
+
+- **同参数重复调用错配**：原先只有“有回答”的调用会被排进答案队列；若第一次相同参数提问超时（pending）、第二次才得到回答，答案会被插到第一次后面。现在每个日志调用都占一个槽位（保留空位 `undefined`），按出现顺序消费；配对 key 同时纳入 `mode`、工具名与参数，避免不同工具撞 key。
+- **压缩后旧授权贴到新调用**：评审可见的调用数与日志槽位数不一致时保守跳过该 key，不再把已离开可见上下文的旧答案 / 审批配到同参数的新调用。
+
+### 兼容性
+
+- `engines.dsh` 保持 `>=0.3.0-rc.1`（只设下限、不设上界）；`engines.node` 保持 `^24.22.3 || >=26.13.1`。
+- 此前已核对 rc.1 → rc.2 的[发布说明](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2)与相关源码；本次再核对 rc.3 / rc.4 的发布说明与 rc.2 → rc.4 源码树：`auto-review`、`llm`、`session`、`session-store`、`tool-ask-user`、`tool-registry-ptc`、`plugin-compatibility` 等依赖源码未变（只有包版本号与文档变化）。唯一相关改动是 `user-questions` 新增阻塞提问的 Host 超时（`ASK_TIMED_OUT` 错误结果，本插件继续按 `isError` 跳过）；rc.4 上 timed 迟到回答与审批事件形状仍如实现所用。未复跑 A/B/C 真机验证。
+- 继续支持没有 `readEvents()` 的宿主（回退同步 `snapshotEvents()`）；`llm/stream` 同步返回 AsyncIterable、`WeakSet` 防递归等不变量未变。
 
 ### 文档 / 版本号
 
-- 版本号更新为 `0.2.2`；两个 README 的 Version / DSH 徽章、首行、兼容性表与边界说明同步，并新增 rc.2 兼容性核对记录与 roadmap 项。
+- 版本号保持 `0.2.2`（发版日 2026-12-20）；两个 README 的兼容性表、原理图、测试数、配置表、安全模型与技术细节同步；路线图中迟到回答、审批弹窗、调试开关、功能图与 CI 矩阵标记完成，并新增 rc.4 真机复测的待办。
 - 两个 README 的徽章区新增 dsh.so 风险徽章，链接到该插件在 dsh.so 的条目。
-- `scripts/validate.mjs` 的 `engines.dsh` 校验支持 `>=` 范围（此前只接受 `^` 或精确版本），避免放宽后的声明被包自检误拒。
-- `AGENTS.md`、`PUBLISHING.md` 与 `docs/agent-guides/releasing.md` 同步“只设下限、不设上界”的版本门禁说明。
-- npm 安装说明标注仓库当前 `0.2.2` 尚未发布、推送 `v*` 标签后由 OIDC 发布。
+- `scripts/validate.mjs` 的 `engines.dsh` 校验支持 `>=` 范围；`AGENTS.md`、`PUBLISHING.md` 与 `docs/agent-guides/releasing.md` 同步“只设下限、不设上界”的版本门禁说明。
+- npm 安装说明改为以 `npm view` 的输出为准，不再记录“某版本尚未发布”的瞬时状态。
 
 ### 测试
 
-- `npm test`：25 项全绿（运行代码未改，沿用原有覆盖）。
+- `npm test`：44 项全绿（纯逻辑 23 + 装配 21）。
 - `npm run check`：13 项全绿。
-- 用 DSH 0.3.0-rc.2 自带的 `semver` 与该版本 `evaluatePluginCompatibility()` 核对新清单：`>=0.3.0-rc.1` 对当前运行时的 `0.3.0-rc.2` 判定为兼容。
-- `npm run pack:dry`：随包文件与 `package.json.files` 一致；未增删发布文件。
+- 用 DSH 0.3.0-rc.4 自带的 `semver` 与 `evaluatePluginCompatibility()` 核对清单：`>=0.3.0-rc.1` 对 `0.3.0-rc.4` 判定兼容。
+- `npm run pack:dry`：随包文件包含新增的 3 个 docs 文件，与 `package.json.files` / CI 清单一致。
 
 ## v0.2.1（2026-12-14）
 

@@ -1,28 +1,40 @@
 /**
- * Host half of the bundle: adds the user's answers to `ask_user_question` calls
- * to the Auto review reviewer's request context.
+ * Host half of the bundle: adds the user's answers, timed late replies and
+ * one-time approvals to the Auto review reviewer's request context.
  *
  * The experimental Auto permission preset reviews every tool call with a
  * separate model request assembled from the Session log, and that assembly
  * deliberately keeps only user prompts and assistant tool calls. A blocking
- * `ask_user_question` answer arrives as a tool outcome, so the reviewer never
- * sees the authorization the user already gave and denies the following
- * medium-risk call. This plugin intercepts the reviewer's own model call on the
- * `llm/stream` waterfall, rebuilds those answers from the Session log, and
- * re-dispatches the request with one extra user-history item after each
- * answered call. Nothing else observes the change: the main conversation, the
- * Session log, and the durable tool outcomes are untouched.
+ * `ask_user_question` answer arrives as a tool outcome, a timed question's late
+ * reply is a user message whose source the reviewer classifies as a fact, and
+ * an approval-prompt grant is only recorded in the audit pair
+ * `approval/asked` / `approval/decided`. The reviewer therefore never sees the
+ * authorization the user already gave and denies the following medium-risk
+ * call. This plugin intercepts the reviewer's own model call on the
+ * `llm/stream` waterfall, rebuilds those grants from the Session log, and
+ * re-dispatches the request with extra user-history items after the matching
+ * calls. Nothing else observes the change: the main conversation, the Session
+ * log, and the durable tool outcomes are untouched.
  *
  * DSH 0.3 split Session lifecycle, state, and projections and deprecated the
  * synchronous event read. The listener therefore keeps the waterfall's
  * synchronous contract (it must return a stream, never a Promise) while reading
  * the log through the asynchronous `readEvents()` inside the returned iterable;
- * a host that only offers `snapshotEvents()` still works.
+ * a host that only offers `snapshotEvents()` still works. Reads are cached per
+ * Session and advance from the last seen `session.seq` with `readEvents(from,
+ * to)`, so a long Session is not reread in full for every review.
  *
  * @module dsh-auto-review-ask-user-context
  */
 
-import { DEFAULT_TOOL_NAMES, carriesQuestionCall, collectAnswers, injectAnswers } from './answers.js'
+import {
+  DEFAULT_TOOL_NAMES,
+  collectAnswers,
+  collectApprovals,
+  injectAnswers,
+  injectApprovals,
+  liftLateReplies,
+} from './answers.js'
 
 /** Cordis plugin name used by loader diagnostics. */
 export const name = 'auto-review-ask-user-context'
@@ -51,13 +63,7 @@ function report(ctx, message, error) {
   }
 }
 
-/**
- * Read every Session event, tolerating a Session that cannot be read.
- *
- * DSH 0.3 exposes the asynchronous `readEvents()` and marks the synchronous
- * `snapshotEvents()` deprecated, so prefer the former; the fallback keeps the
- * bundle usable on a host that predates it.
- */
+/** Read the complete Session log, tolerating a Session that cannot be read. */
 async function sessionEvents(session) {
   try {
     if (typeof session.readEvents === 'function') {
@@ -71,39 +77,101 @@ async function sessionEvents(session) {
   }
 }
 
+/** Read one half-open event range; `undefined` means the range read failed. */
+async function sessionEventRange(session, from, to) {
+  try {
+    const events = typeof session.readEvents === 'function'
+      ? await session.readEvents(from, to)
+      : session.snapshotEvents(from, to)
+    return Array.isArray(events) ? events : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
- * Decide synchronously whether one request needs a rewrite and resolve the
+ * Build the per-Session reader used by one plugin instance.
+ *
+ * A review can be caused by any grant channel, including approval events that
+ * are not in the review messages, so every Auto review request reads the log.
+ * When the host exposes the contiguous `session.seq`, only the newly appended
+ * range is read; the collected answer and approval slots are reused while the
+ * Session has not grown. A host without `seq` (or one whose range read does
+ * not start at the expected seq) falls back to a full read.
+ */
+function createLedgerReader(toolNames) {
+  const cache = new WeakMap()
+
+  return async function ledger(session) {
+    const end = session.seq
+    if (Number.isInteger(end) && end >= 0) {
+      let state = cache.get(session)
+      if (state === undefined || state.end > end) {
+        state = { end: 0, events: [] }
+        cache.set(session, state)
+      }
+      if (state.end < end) {
+        const added = await sessionEventRange(session, state.end, end)
+        if (Array.isArray(added) && (state.end === 0 || added.length === 0 || added[0]?.seq === state.end)) {
+          state.events = state.end === 0 ? [...added] : state.events.concat(added)
+          state.end = end
+          state.answers = undefined
+          state.approvals = undefined
+        } else {
+          cache.delete(session)
+        }
+      }
+      const settled = cache.get(session)
+      if (settled !== undefined && settled.end === end) {
+        if (settled.answers === undefined) {
+          settled.answers = collectAnswers(settled.events, toolNames)
+          settled.approvals = collectApprovals(settled.events)
+        }
+        return settled
+      }
+    }
+    const events = await sessionEvents(session)
+    return { events, answers: collectAnswers(events, toolNames), approvals: collectApprovals(events) }
+  }
+}
+
+/**
+ * Decide synchronously whether one request can need a rewrite and resolve the
  * Session it belongs to.
  *
- * The pre-filter never reads the Session log, so a review whose visible history
- * holds no question call costs nothing.
+ * Approval grants live only in Session audit events, not in the review
+ * messages, so there is no message pre-filter here: an Auto review request
+ * always drains through the lazy log read and is left untouched when no grant
+ * applies.
  *
- * @returns the Session and its review messages, or `undefined` when untouched.
+ * @returns the Session, or `undefined` when this request is not ours.
  */
-function candidate(ctx, options, purpose, toolNames, rewritten) {
+function candidate(ctx, options, purpose, rewritten) {
   if (options === null || typeof options !== 'object') return undefined
   if (rewritten.has(options)) return undefined
   if (options.purpose !== purpose) return undefined
   const sessionId = options.sessionId
   if (typeof sessionId !== 'string' || !Array.isArray(options.messages)) return undefined
-  if (!carriesQuestionCall(options.messages, toolNames)) return undefined
   const session = ctx.sessions.get(sessionId)
   if (session === undefined) return undefined
-  return { session, messages: options.messages }
+  return { session }
 }
 
 /**
- * Splice the recorded answers into one review request.
+ * Splice all recorded grants into one review request.
  *
- * @returns the re-dispatchable options, or `undefined` when this request needs no rewrite.
+ * @returns the re-dispatchable options, or `undefined` when no grant applies.
  */
-async function rewrite(options, selected, toolNames, rewritten) {
-  const events = await sessionEvents(selected.session)
-  if (events.length === 0) return undefined
-  const answers = collectAnswers(events, toolNames)
-  if (answers.size === 0) return undefined
-  const messages = injectAnswers(selected.messages, answers, toolNames)
-  if (messages === undefined) return undefined
+async function rewrite(options, selected, toolNames, rewritten, ledger) {
+  const state = await ledger(selected.session)
+  let messages = options.messages
+  const withAnswers = injectAnswers(messages, state.answers, toolNames)
+  if (withAnswers !== undefined) messages = withAnswers
+  const withApprovals = injectApprovals(messages, state.approvals)
+  if (withApprovals !== undefined) messages = withApprovals
+  const withLateReplies = liftLateReplies(messages, toolNames)
+  if (withLateReplies !== undefined) messages = withLateReplies
+  if (messages === options.messages) return undefined
   const next = { ...options, messages }
   // Mark the replacement so the re-dispatched waterfall call resolves to the
   // adapter instead of rewriting itself again.
@@ -111,11 +179,37 @@ async function rewrite(options, selected, toolNames, rewritten) {
   return next
 }
 
+/** Log the final reviewer context when the opt-in debug switch is on. */
+function logReviewSnapshot(ctx, options, messages, changed) {
+  try {
+    const text = `[auto-review-ask-user-context] review snapshot: ${JSON.stringify({
+      changed,
+      purpose: options.purpose,
+      sessionId: options.sessionId,
+      messageCount: messages.length,
+      messages,
+    })}`
+    const logger = ctx.logger
+    if (logger !== undefined && typeof logger.info === 'function') {
+      logger.info(text)
+      return
+    }
+    if (logger !== undefined && typeof logger.warn === 'function') {
+      logger.warn(text)
+      return
+    }
+    if (typeof globalThis.console?.info === 'function') console.info(text)
+  } catch {
+    // Debug output must never affect the review path.
+  }
+}
+
 /**
  * Install the review-request rewrite.
  *
  * @param ctx - owning context; the listener is disposed with it.
- * @param config - optional `purpose` and `toolNames` overrides from the row's config.
+ * @param config - optional `purpose`, `toolNames` overrides and `debug` switch
+ *   from the row's config.
  */
 export function apply(ctx, config = {}) {
   const purpose = typeof config?.purpose === 'string' && config.purpose !== ''
@@ -125,12 +219,14 @@ export function apply(ctx, config = {}) {
     ? config.toolNames.filter(name => typeof name === 'string' && name !== '')
     : []
   const toolNames = configured.length > 0 ? configured : [...DEFAULT_TOOL_NAMES]
+  const debug = config?.debug === true
   const rewritten = new WeakSet()
+  const ledger = createLedgerReader(toolNames)
 
   ctx.on('llm/stream', (options, next) => {
     let selected
     try {
-      selected = candidate(ctx, options, purpose, toolNames, rewritten)
+      selected = candidate(ctx, options, purpose, rewritten)
     } catch (error) {
       report(ctx, 'could not add the user\'s answers to an Auto review request', error)
       return next()
@@ -142,12 +238,13 @@ export function apply(ctx, config = {}) {
     return (async function* () {
       let replacement
       try {
-        replacement = await rewrite(options, selected, toolNames, rewritten)
+        replacement = await rewrite(options, selected, toolNames, rewritten, ledger)
       } catch (error) {
         report(ctx, 'could not add the user\'s answers to an Auto review request', error)
         yield* next()
         return
       }
+      if (debug) logReviewSnapshot(ctx, options, replacement?.messages ?? options.messages, replacement !== undefined)
       if (replacement === undefined) {
         yield* next()
         return

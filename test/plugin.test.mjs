@@ -41,19 +41,55 @@ const REVIEW_MESSAGES = [
   item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'pwsh', arguments: '{}' }),
 ]
 
+/** A timed question's late reply as DSH records it (source user-question-reply). */
+function lateReplyItem() {
+  return item({
+    kind: 'user-message',
+    role: 'fact',
+    source: { kind: 'user-question-reply', callId: 'call-a', outcome: 'answered' },
+    content: [{
+      type: 'text',
+      text: JSON.stringify({
+        kind: 'answer_to_pending_question',
+        tool: 'ask_user_question',
+        callId: 'call-a',
+        questions: [{ id: 'q', question: 'Proceed?' }],
+        answers: [{ id: 'q', selected: ['Yes'] }],
+      }),
+    }],
+  })
+}
+
 /** Minimal Cordis-shaped stub: one waterfall listener chain plus a stub adapter. */
 function harness(options = {}) {
-  const state = { listeners: [], listenerOptions: [], adapterCalls: [], warnings: [], reads: 0 }
+  const state = {
+    listeners: [],
+    listenerOptions: [],
+    adapterCalls: [],
+    warnings: [],
+    infos: [],
+    reads: 0,
+    ranges: [],
+  }
+  const events = options.events ?? EVENTS
   const session = options.session ?? {
     id: 'session-1',
-    async readEvents() {
+    async readEvents(...args) {
       state.reads += 1
+      state.ranges.push(args)
       if (options.sessionReadFails) throw new Error('unreadable session')
-      return options.events ?? EVENTS
+      if (args.length >= 2) return events.slice(args[0], args[1])
+      return events
     },
   }
+  if (options.seqAware && options.session === undefined) {
+    Object.defineProperty(session, 'seq', { get: () => events.length })
+  }
   const ctx = {
-    logger: { warn: (...args) => state.warnings.push(args) },
+    logger: {
+      warn: (...args) => state.warnings.push(args),
+      info: (...args) => state.infos.push(args),
+    },
     sessions: { get: id => (id === session.id ? session : undefined) },
     on(event, listener, flags) {
       assert.equal(event, 'llm/stream')
@@ -110,7 +146,7 @@ await check('declares the row name and required services', () => {
 
 await check('rewrites the review request so the adapter sees the user answer', async () => {
   const { ctx, state } = harness()
-  apply(ctx)
+  apply(ctx, {})
   const chunks = await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
   assert.equal(chunks.length, 2)
   assert.equal(state.adapterCalls.length, 1, 'the review must be dispatched exactly once')
@@ -163,6 +199,19 @@ await check('falls back to the untouched request when the session cannot be read
   assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
 })
 
+await check('leaves the request untouched when readEvents returns a non-array', async () => {
+  const session = {
+    id: 'session-1',
+    async readEvents() {
+      return 'not an array'
+    },
+  }
+  const { ctx, state } = harness({ session })
+  apply(ctx)
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
+})
+
 await check('falls back to the untouched request when the re-dispatch itself fails', async () => {
   const { ctx, state } = harness({ redispatchFails: true })
   apply(ctx)
@@ -203,7 +252,16 @@ await check('honors a toolNames override from the row config', async () => {
   assert.equal(state.adapterCalls[0].messages.length, 4)
 })
 
-await check('ignores a review with no recorded answer', async () => {
+await check('honors a purpose override from the row config', async () => {
+  const { ctx, state } = harness()
+  apply(ctx, { purpose: 'custom-review' })
+  await drain(ctx.llm.stream({ ...review(REVIEW_MESSAGES), purpose: 'custom-review' }))
+  assert.equal(state.adapterCalls[0].messages.length, REVIEW_MESSAGES.length + 1)
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.adapterCalls[1].messages, REVIEW_MESSAGES)
+})
+
+await check('ignores a review with no recorded answer or grant', async () => {
   const { ctx, state } = harness({ events: [] })
   apply(ctx)
   await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
@@ -243,15 +301,105 @@ await check('keeps every other wrapper running exactly once per request', async 
   assert.equal(other, 1, 'an untouched request keeps its single pass')
 })
 
-await check('does not read the session log when no question call is reviewed', async () => {
-  const { ctx, state } = harness()
-  apply(ctx)
-  await drain(ctx.llm.stream(review([
+await check('reads the Session even without a question call so approvals can be found', async () => {
+  const messages = [
     REVIEW_MESSAGES[0],
     item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'pwsh', arguments: '{}' }),
-  ])))
-  assert.equal(state.reads, 0)
-  assert.equal(state.adapterCalls.length, 1)
+  ]
+  const { ctx, state } = harness()
+  apply(ctx)
+  await drain(ctx.llm.stream(review(messages)))
+  assert.equal(state.reads, 1)
+  assert.equal(state.adapterCalls[0].messages, messages)
+})
+
+await check('adds an allowed-once approval from the audit log to the review', async () => {
+  const args = '{"command":"rm probe"}'
+  const events = [
+    { type: 'tool/call', data: { callId: 'c1', name: 'pwsh', arguments: args } },
+    { type: 'approval/asked', data: { id: 'a1', toolName: 'pwsh', callId: 'c1', reason: 'Auto review denied this call' } },
+    { type: 'approval/decided', data: { id: 'a1', outcome: 'allowed-once' } },
+  ]
+  const { ctx, state } = harness({ events })
+  apply(ctx)
+  const messages = [
+    REVIEW_MESSAGES[0],
+    item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'pwsh', arguments: args }),
+    REVIEW_MESSAGES[2],
+  ]
+  await drain(ctx.llm.stream(review(messages)))
+  const request = state.adapterCalls[0]
+  assert.equal(request.messages.length, messages.length + 1)
+  assert.equal(request.messages.at(-1), messages.at(-1))
+  const entry = JSON.parse(request.messages[2].content[0].text)
+  assert.equal(entry.role, 'user-instruction')
+  assert.match(entry.content[0].text, /approved the pwsh call immediately above/)
+  assert.match(entry.content[0].text, /allowed once/)
+})
+
+await check('does not add a rejected approval', async () => {
+  const args = '{"command":"rm probe"}'
+  const events = [
+    { type: 'tool/call', data: { callId: 'c1', name: 'pwsh', arguments: args } },
+    { type: 'approval/asked', data: { id: 'a1', toolName: 'pwsh', callId: 'c1' } },
+    { type: 'approval/decided', data: { id: 'a1', outcome: 'rejected' } },
+  ]
+  const { ctx, state } = harness({ events })
+  apply(ctx)
+  const messages = [
+    REVIEW_MESSAGES[0],
+    item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'pwsh', arguments: args }),
+    REVIEW_MESSAGES[2],
+  ]
+  await drain(ctx.llm.stream(review(messages)))
+  assert.equal(state.adapterCalls[0].messages, messages)
+})
+
+await check('promotes a timed late reply to a user instruction', async () => {
+  const { ctx, state } = harness()
+  apply(ctx)
+  const messages = [REVIEW_MESSAGES[0], lateReplyItem(), REVIEW_MESSAGES[2]]
+  await drain(ctx.llm.stream(review(messages)))
+  const request = state.adapterCalls[0]
+  assert.equal(request.messages.length, messages.length)
+  const entry = JSON.parse(request.messages[1].content[0].text)
+  assert.equal(entry.kind, 'user-message')
+  assert.equal(entry.role, 'user-instruction')
+  assert.equal(entry.source.kind, 'user-question-reply')
+  assert.equal(JSON.parse(messages[1].content[0].text).role, 'fact', 'the original request object is untouched')
+})
+
+await check('reads only the newly appended Session range on later reviews', async () => {
+  const events = EVENTS.map((event, seq) => ({ ...event, seq }))
+  const { ctx, state } = harness({ events, seqAware: true })
+  apply(ctx)
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.reads, 1)
+  assert.deepEqual(state.ranges[0], [0, 2])
+  events.push({ type: 'turn/start', seq: 2, data: { turn: 2 } })
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.reads, 2, 'the second review must not reread the whole log')
+  assert.deepEqual(state.ranges[1], [2, 3])
+  assert.equal(state.adapterCalls[1].messages.length, REVIEW_MESSAGES.length + 1)
+})
+
+await check('logs the final reviewer snapshot only when debug is enabled', async () => {
+  const quiet = harness()
+  apply(quiet.ctx)
+  await drain(quiet.ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(quiet.state.infos.length, 0)
+
+  const { ctx, state } = harness()
+  apply(ctx, { debug: true })
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.infos.length, 1)
+  const line = state.infos[0][0]
+  assert.ok(line.startsWith('[auto-review-ask-user-context] review snapshot: '))
+  const snapshot = JSON.parse(line.slice(line.indexOf('{')))
+  assert.equal(snapshot.changed, true)
+  assert.equal(snapshot.sessionId, 'session-1')
+  assert.equal(snapshot.messageCount, REVIEW_MESSAGES.length + 1)
+  assert.equal(snapshot.messages.length, REVIEW_MESSAGES.length + 1)
 })
 
 if (failures > 0) {

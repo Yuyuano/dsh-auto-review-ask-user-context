@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-labelledby="dsh-ara-title dsh-ara-desc">
+  <title id="dsh-ara-title">The user's answer reaches the Auto review context</title>
+  <desc id="dsh-ara-desc">A user's selected answer is added to the Auto review history immediately after the question call the reviewer already sees, so the pending action can be checked against the authorization the user gave.</desc>
+  <defs>
+    <linearGradient id="dsh-ara-backdrop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#EEF4FF"/>
+    </linearGradient>
+    <linearGradient id="dsh-ara-question" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EFF6FF"/>
+      <stop offset="1" stop-color="#DBEAFE"/>
+    </linearGradient>
+    <linearGradient id="dsh-ara-grant" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#DCFCE7"/>
+      <stop offset="1" stop-color="#BBF7D0"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="8" y="8" width="624" height="284" rx="32" fill="url(#dsh-ara-backdrop)" stroke="#E2E8F0" stroke-width="2"/>
+  <circle cx="584" cy="58" r="62" fill="#DBEAFE" opacity=".65"/>
+  <circle cx="60" cy="252" r="46" fill="#DCFCE7" opacity=".7"/>
+  <circle cx="598" cy="252" r="10" fill="#93C5FD" opacity=".55"/>
+  <circle cx="34" cy="52" r="7" fill="#86EFAC" opacity=".65"/>
+
+  <!-- The user's answer card. -->
+  <rect x="46" y="46" width="232" height="204" rx="24" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <circle cx="82" cy="86" r="18" fill="#3B82F6"/>
+  <circle cx="82" cy="81" r="5" fill="#FFFFFF"/>
+  <path d="M72 96c2-6 18-6 20 0" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+
+  <g>
+    <rect x="112" y="62" width="134" height="48" rx="16" fill="url(#dsh-ara-question)" stroke="#93C5FD" stroke-width="2"/>
+    <path d="M128 108l-5 12 16-10z" fill="#DBEAFE" stroke="#93C5FD" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="150" cy="86" r="4.5" fill="#3B82F6"/>
+    <circle cx="174" cy="86" r="4.5" fill="#3B82F6"/>
+    <circle cx="198" cy="86" r="4.5" fill="#3B82F6"/>
+  </g>
+
+  <g>
+    <rect x="68" y="128" width="188" height="34" rx="12" fill="url(#dsh-ara-grant)" stroke="#22C55E" stroke-width="2.5"/>
+    <circle cx="87" cy="145" r="8" fill="#22C55E"/>
+    <path d="M83 145l3 3 6-7" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="103" y="141" width="120" height="8" rx="4" fill="#15803D" opacity=".55"/>
+  </g>
+  <g>
+    <rect x="68" y="170" width="188" height="34" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
+    <circle cx="87" cy="187" r="7" fill="none" stroke="#94A3B8" stroke-width="2"/>
+    <rect x="103" y="183" width="88" height="8" rx="4" fill="#CBD5E1"/>
+  </g>
+  <g>
+    <rect x="68" y="212" width="188" height="22" rx="9" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
+    <rect x="83" y="220" width="66" height="6" rx="3" fill="#CBD5E1"/>
+  </g>
+
+  <!-- The granted answer is added to the review history. -->
+  <g>
+    <path d="M292 148h50" fill="none" stroke="#3B82F6" stroke-width="5" stroke-linecap="round"/>
+    <path d="M336 135l18 13-18 13z" fill="#3B82F6"/>
+    <circle cx="316" cy="150" r="20" fill="#FFFFFF" stroke="#3B82F6" stroke-width="2"/>
+    <path d="M316 139v22M305 150h22" fill="none" stroke="#22C55E" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <!-- The reviewer card, with the new user-instruction row. -->
+  <rect x="362" y="46" width="234" height="204" rx="24" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <path d="M479 64l40 15v34c0 28-21 46-40 55-19-9-40-27-40-55V79z" fill="#EFF6FF" stroke="#3B82F6" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M461 116l13 13 25-28" fill="none" stroke="#22C55E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="386" y="170" width="112" height="8" rx="4" fill="#CBD5E1"/>
+  <rect x="386" y="188" width="146" height="8" rx="4" fill="#CBD5E1"/>
+  <g>
+    <rect x="382" y="208" width="194" height="30" rx="11" fill="url(#dsh-ara-grant)" stroke="#22C55E" stroke-width="2.5"/>
+    <circle cx="400" cy="223" r="7" fill="#22C55E"/>
+    <path d="M397 223l3 3 5-6" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="415" y="219" width="128" height="8" rx="4" fill="#15803D" opacity=".55"/>
+  </g>
+
+  <circle cx="542" cy="72" r="11" fill="#BBF7D0"/>
+  <path d="M542 67v10M537 72h10" fill="none" stroke="#15803D" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

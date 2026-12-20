@@ -16,24 +16,24 @@
 
 ---
 
-A **DeepSeek Harness (DSH)** bundle that adds the user's `ask_user_question` answers to the
+A **DeepSeek Harness (DSH)** bundle that adds the user's `ask_user_question` answers, timed late
+replies, and one-time approval-prompt grants to the
 [Auto review](https://github.com/deepseek-ai/deepseek-harness) reviewer's context, so an
 authorization the user already gave is not denied as missing.
 
-Host-only: no UI, no third-party dependencies, about 400 lines of plain JavaScript. It never
+Host-only: no UI, no third-party dependencies, about 700 lines of plain JavaScript. It never
 modifies the shipped DSH packages — it only listens to the public `llm/stream` waterfall and reads
 a live Session through the public `sessions` service — and it **adds no model requests**: it
-extends the existing review request, and only when that Session really contains a reviewed question
-call.
+extends the existing review request, and only when the Session log holds a grant that applies to
+that review.
 
 ### 🧭 How it works
 
 ```mermaid
 flowchart LR
-  Q["Agent calls ask_user_question"] --> ANS["User answers<br/>(answer card)"]
-  ANS --> TR["Tool outcome<br/>(dropped by the reviewer)"]
-  TR -. "unpatched: no authorization visible" .-> DENY["deny / approval prompt"]
-  TR --> REBUILD["this bundle rebuilds the answer<br/>from the Session log"]
+  ANS["Blocking answer"] --> REBUILD["this bundle rebuilds grants<br/>from the Session log"]
+  LATE["Timed late reply"] --> REBUILD
+  APPROVAL["Approval prompt's allowed-once"] --> REBUILD
   REBUILD --> INJECT["splice a user-instruction<br/>history item after that call"]
   INJECT --> ALLOW["the reviewer sees the authorization and allows"]
 ```
@@ -43,14 +43,18 @@ flowchart LR
 The Auto permission preset reviews every tool call with one extra model request rebuilt from the
 Session log by `snapshotAutoReview()`. That assembly keeps exactly two kinds of history items:
 user-sourced prompts and assistant tool calls — **every tool outcome is dropped**, including the
-answer to `ask_user_question`, which reaches the agent as an ordinary tool result.
+answer to `ask_user_question`, which reaches the agent as an ordinary tool result. Timed late
+replies do enter history but only as `fact`; approval prompts' `allowed-once` decisions live only
+in the approval audit events. This bundle rebuilds all three grant sources from the same Session log.
 
 | Scenario | Unpatched | Patched |
 |------|:---:|:---:|
 | The user answers "allow deleting this file", then the agent deletes it | ❌ reviewer sees no authorization → deny / approval prompt | ✅ reviewer sees the words → allow |
 | The user answers "do not delete it", then the agent tries anyway | ❌ reviewer cannot tell from "never asked" | ✅ reviewer quotes the refusal → deny |
 | The authorization names file A, the agent switches to file B | ❌ always denied | ✅ reviewer notices the scope mismatch → still denied |
-| An ordinary review (no question asked) | normal | normal (no Session read, nothing injected) |
+| A timed reply "allow deleting that file" arrives after the window closes | ❌ the reply stays a `fact` and cannot authorize a medium action | ✅ promoted to `user-instruction` → allowed by the reply |
+| Auto review denies, the user chooses "allow once" in the approval prompt | ❌ the grant exists only in `approval/*` audit events | ✅ a "this exact call only" `user-instruction` item is added after the call |
+| An ordinary review (no grant recorded) | normal | normal (nothing inserted; the log is still read incrementally to find approvals) |
 
 ### 🧩 Versions and compatibility
 
@@ -63,15 +67,18 @@ bundle instead of loading it and failing later. This repository declares:
 
 | Plugin version | DSH version | Notes |
 |---------|----------|------|
-| **`0.2.2` (current)** | **`>=0.3.0-rc.1`** | Checked against **DSH 0.3.0-rc.2**: release notes, upgrade guide and relevant source show no change affecting this bundle, so runtime logic is the same as 0.2.1; the version gate now has a lower bound only |
+| **`0.2.2` (current)** | **`>=0.3.0-rc.1`** | Adds timed late replies, approval-prompt grants, the debug snapshot, incremental caching and slot-based pairing; checked against **DSH 0.3.0-rc.4**; `engines.dsh` has a lower bound only |
 | `0.2.1` | `^0.3.0-rc.1` | Same runtime logic as 0.2.0 (`index.js` / `answers.js` unchanged); the release path now uses OIDC auto-publishing and records the DSH 0.3 live verification |
 | `0.2.0` | `^0.3.0-rc.1` | Checked against the **DSH 0.3.0-rc.1** review request and Session APIs: reads through the 0.3 asynchronous `readEvents()` (with a `snapshotEvents()` fallback) and ignores the pending result a timed question returns on timeout |
 | `0.1.0` (published on npm) | undeclared (loads on any version) | First release, written for and live-verified on DSH 0.2.x; still uses the synchronous `snapshotEvents()` and does not filter timed pending results |
 
-- **What `>=0.3.0-rc.1` accepts**: `0.3.0-rc.1`, `0.3.0-rc.2`, and every later release — there is **no upper bound**,
-  so future releases such as `0.4.0` load even before they are individually checked. 0.2.2 checked rc.2's release
-  notes, upgrade guide and relevant source; no runtime code change was needed. If a future DSH release changes the
-  review request or Session APIs, this bundle falls back to unpatched behavior (fail-open) rather than blocking
+- **What `>=0.3.0-rc.1` accepts**: `0.3.0-rc.1` and every later release — there is **no upper bound**,
+  so future releases such as `0.4.0` load even before they are individually checked. 0.2.2 checked the
+  rc.1 → rc.4 release notes and relevant source: `auto-review`, `llm`, `session`, `tool-ask-user`,
+  `tool-registry-ptc` and `plugin-compatibility` have no functional changes; the only relevant change is
+  `user-questions` adding the Host blocking-question timeout (an `ASK_TIMED_OUT` error outcome skipped
+  by the `isError` check). A/B/C was not re-run on rc.4. If a future DSH release changes the review
+  request or Session APIs, this bundle falls back to unpatched behavior (fail-open) rather than blocking
   review; running the tests and a live check after a DSH upgrade is still recommended.
 - **Node.js**: DSH 0.3.0 requires Node **24.22.3+** (24.x line) or **26.13.1+** (26.x line); this
   package's `engines.node` matches that range. The limit comes from the host, not from this plugin's syntax.
@@ -111,10 +118,9 @@ dsh plugin --profile desktop add dsh-auto-review-ask-user-context
 npm view dsh-auto-review-ask-user-context version
 ```
 
-> `0.2.1` and earlier are currently published on the official npm registry; the repository's `0.2.2` is not
-> published yet and will go out via [`publish.yml`](.github/workflows/publish.yml) through OIDC when a `v*` tag
-> is pushed — see [PUBLISHING.md](PUBLISHING.md). `0.1.0` declares no `engines.dsh`, so it still loads on DSH 0.3,
-> but without the 0.3 adaptations added in 0.2.0.
+> The published npm version is whatever `npm view` reports. A release pushes a `v*` tag, after which
+> [`publish.yml`](.github/workflows/publish.yml) publishes through OIDC — see [PUBLISHING.md](PUBLISHING.md).
+> `0.1.0` declares no `engines.dsh`, so it still loads on DSH 0.3, but without the 0.3 adaptations added in 0.2.0.
 
 > Requirements: a profile that ships the experimental Auto review integration
 > (`@deepseek-ai/dsh-experimental-auto-review`) and a Session whose permission mode is
@@ -130,20 +136,23 @@ Defaults are fine; override the row in the profile's `cordis.patch.yml`:
   config:
     purpose: auto-review
     toolNames: [ask_user_question]
+    # Local troubleshooting only: the final reviewer context (including raw user answers) goes to the log
+    # debug: true
 ```
 
 | Field | Default | Meaning |
 |------|--------|------|
 | `purpose` | `auto-review` | Request purpose marker that gets rewritten |
 | `toolNames` | `[ask_user_question]` | Tool names whose outcome is a user answer |
+| `debug` | `false` | When `true`, logs the final reviewer context snapshot via `logger.info`; it contains full Session text, so use it for local troubleshooting only |
 
 ### 🧪 Tests
 
 Zero dependencies, plain Node:
 
 ```bash
-node test/answers.test.mjs   # pure logic: extract / pair / splice / pre-filter (12 cases)
-node test/plugin.test.mjs    # wiring: apply() + the llm/stream waterfall (13 cases)
+node test/answers.test.mjs   # pure logic: answers / approvals / late replies / slots / splice (23 cases)
+node test/plugin.test.mjs    # wiring: apply() + the llm/stream waterfall (21 cases)
 
 npm test                     # both of the above
 npm run check                # package self-check (same as CI)
@@ -151,20 +160,27 @@ npm run check                # package self-check (same as CI)
 
 Covered invariants:
 
-- native answers pair on the raw logged arguments string, PTC answers on the pretty-printed JSON the
-  reviewer shows;
-- failed, errored, or cancelled outcomes never become answers;
-- **the `{ pending: true }` result a timed question returns on timeout never becomes an answer**;
-- the same question asked twice is answered in order;
+- native answers pair on `mode + tool name + raw logged arguments`; PTC answers on
+  `mode + tool name + the pretty-printed JSON` the reviewer shows;
+- every logged call keeps a slot: when the first identical call is pending and the second is answered, the
+  answer lands after the second only; when the visible call count no longer matches after compaction, injection is skipped conservatively;
+- failed, errored, or cancelled outcomes never become answers; **the `{ pending: true }` result a timed
+  question returns on timeout never becomes an answer**;
+- approvals accept only `allowed-once`; `rejected` / `cancelled` / `unavailable`, a mismatched `callId` or
+  tool name authorize nothing; the injected text says the grant covers only that exact call;
+- a timed late reply becomes `user-instruction` only when it is `source.kind: user-question-reply` and the
+  `answer_to_pending_question` payload's `callId` and tool name both match;
 - the item lands after its call and the final (pending) message stays byte-identical;
-- a review with no question call never reads the Session log;
-- a missing session or a thrown read returns the untouched request (fail-open);
+- every Auto review request lazily reads the Session when the stream is drained; with `session.seq` it reads
+  only the new range and reuses its cache;
+- a missing session, a thrown read, or a non-array result returns the untouched request (fail-open);
 - the 0.3 asynchronous `readEvents()` is preferred; a host that only offers synchronous
   `snapshotEvents()` still works;
 - `llm/stream` is a **synchronous waterfall**: the listener must return an AsyncIterable synchronously,
   and the Session read happens when the stream is drained;
 - the listener registers `{ global: true, prepend: true }`, so a rewrite never double-wraps other
-  `llm/stream` listeners.
+  `llm/stream` listeners;
+- the final reviewer context snapshot is logged via `logger.info` only when `debug: true`.
 
 ### ✅ Live verification
 
@@ -200,23 +216,36 @@ guide, and the rc.1 → rc.2 source diff, rc.2 only changes Computer Use, legacy
 and Session-panel expansion. The review request, `llm/stream`, `sessions`, `ask_user_question`, and Session event
 shapes this bundle relies on are unchanged, so no runtime code change was needed.
 
+**DSH 0.3.0-rc.3 / rc.4 (source-level check on 2026-12-20; A/B/C not re-run)**: against the
+[rc.3](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) and
+[rc.4](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4) release notes and the
+rc.2 → rc.4 source trees, the `auto-review`, `llm`, `session`, `session-store`, `tool-ask-user`,
+`tool-registry-ptc` and `plugin-compatibility` sources this bundle depends on are unchanged. The only relevant
+change is `user-questions`' new Host blocking-question timeout (an `ASK_TIMED_OUT` error outcome that this bundle
+skips). On rc.4 a timed late reply still enters the Session as `source.kind: user-question-reply` with an
+`answer_to_pending_question` payload; approval decisions are still recorded as `approval/asked` +
+`approval/decided`. The new grant channels have unit tests only; they were not live-verified.
+
 ### 📁 Layout
 
 ```
 dsh-auto-review-ask-user-context/
-├── index.js                     # host entry: apply(), llm/stream listener, async Session read, re-dispatch guard
-├── answers.js                   # pure helpers: extraction, splice, cheap pre-filter, pending filter
+├── index.js                     # host entry: apply(), llm/stream listener, incremental Session read, debug snapshot, re-dispatch guard
+├── answers.js                   # pure helpers: answer / approval / late-reply extraction, slot pairing, splice
 ├── cordis.patch.yml             # inserts the auto-review-ask-user-context row
 ├── package.json                 # bundle manifest (dsh.bundle.patch + engines.dsh) + scripts + release metadata
-├── locale/{en,zh}.json          # Plugins page title and description
+├── locale/{en,zh}.json          # Plugins page title, description and detail declaration
 ├── icon.svg                     # plugin icon
-├── test/{answers,plugin}.test.mjs
+├── docs/
+│   ├── DETAIL.md / DETAIL.zh.md # single-image detail documents (English / Chinese)
+│   ├── preview.svg              # 640×300 feature image
+│   └── agent-guides/            # development, release and live-verification guides routed from AGENTS.md
+├── test/{answers,plugin}.test.mjs # pure logic (23) + wiring (21)
 ├── scripts/validate.mjs         # package self-check
 ├── .github/workflows/{ci,release,publish}.yml, .github/dependabot.yml
 ├── README.md / README.en.md     # Chinese (primary) / English
 ├── CHANGELOG.md
 ├── AGENTS.md                    # agent entry point (Project Overview / Commands / Guardrails / Context Routing)
-├── docs/agent-guides/           # development, release and live-verification guides routed from AGENTS.md
 ├── PUBLISHING.md                # npm publishing + community catalog rules and steps
 ├── market/                      # staging copy of the awesome-dsh-plugin entry (never shipped)
 ├── LICENSE
@@ -227,7 +256,7 @@ dsh-auto-review-ask-user-context/
 
 | Workflow | Trigger | Contents |
 |------|------|------|
-| [`ci.yml`](.github/workflows/ci.yml) | push to `main`, any PR, manual | `node --check` syntax gate → `scripts/validate.mjs` self-check → `npm pack --dry-run` file-list check → 25 tests on Node 24/26; `main` pushes also produce the `.tgz` artifact |
+| [`ci.yml`](.github/workflows/ci.yml) | push to `main`, any PR, manual | `node --check` syntax gate → `scripts/validate.mjs` self-check → `npm pack --dry-run` file-list check → 44 tests on Ubuntu / Windows / macOS × Node 24/26; `main` pushes also produce the `.tgz` artifact |
 | [`release.yml`](.github/workflows/release.yml) | `v*` tag, manual (optional release) | test gate (no release on failure) → version/tag consistency check → extract the version section from CHANGELOG → `npm pack` → Actions artifact → create or update the GitHub Release (body = that CHANGELOG section) |
 | [`publish.yml`](.github/workflows/publish.yml) | `v*` tag, manually published Release, manual | test gate → version/tag consistency check → skip when the version already exists → `npm publish --provenance` through npm Trusted Publishing (OIDC, `id-token: write`); no `NPM_TOKEN` or 2FA needed |
 
@@ -273,19 +302,21 @@ pull request with one YAML file in that repository.
   changes, no tool guards.
 - **Fail-open**: any surprise returns the untouched request; if the module itself fails to load the
   behavior is simply the unpatched one.
-- **Bounded injection**: never after the final message, and never for calls that left the visible
-  surface, so stale authorizations cannot look recent.
-- **No fabricated answers**: a timed question's pending timeout result and failed/cancelled outcomes
-  never become user authorizations.
-- **Semantics of the injected item**: `role: user-instruction` with `source.kind: user`, carrying the
-  raw answer text. If a user answers a misleadingly phrased question without reading it, the
-  reviewer honors that answer's literal scope — the same authority `ask_user_question` already
-  grants before this bundle exists.
-- **Out of scope**: approval prompts and other authorization channels. In DSH 0.3, a **late answer** in
-  timed (`mode: timed`) sessions enters the Session as a `source.kind: user-question-reply` user message;
-  the reviewer sees it but keeps it as a `fact` (it cannot authorize a medium action on its own). This
-  bundle neither duplicates it nor promotes its role; the blocking mode used by the shipped presets is
-  the recommended setup.
+- **Bounded injection**: never after the final message; repeated calls with the same arguments pair by
+  slot, and when the visible call count no longer matches the log's slot count (for example after
+  compaction) the key is skipped conservatively, so stale authorizations cannot look recent.
+- **No fabricated grants**: a timed question's pending timeout result, failed/cancelled outcomes, and
+  `rejected` / `cancelled` / `unavailable` approvals never become user authorizations; only
+  `allowed-once` is accepted, and the injected text says it covers that exact call only.
+- **Three grant sources**: blocking answer-card text, a timed late reply (`source.kind: user-question-reply`
+  whose `answer_to_pending_question` payload has the same `callId`), and the approval prompt's
+  `allowed-once` (paired on the shared `approval/asked` / `approval/decided` id, then matched by tool name
+  and `callId`).
+- **Semantics of the injected item**: `role: user-instruction` with `source.kind: user`; the answer-card
+  text is carried verbatim. If a user answers a misleadingly phrased question without reading it, the
+  reviewer honors that answer's literal scope — the same authority `ask_user_question` already grants
+  before this bundle exists. Approval items include the approval prompt's `reason` and state that the
+  grant is limited to that one call.
 - **Version gate**: `engines.dsh` skips this bundle at activation on an incompatible DSH version. If a
   future DSH release changes the review request shape, the bundle falls back to unpatched behavior
   instead of breaking the reviewer.
@@ -295,18 +326,31 @@ pull request with one YAML file in that repository.
 - **Entry point**: `ctx.on('llm/stream', handler, { global: true, prepend: true })`; `prepend` puts it
   outermost, so a rewrite short-circuits and re-dispatches once with every other listener running
   exactly once.
-- **Match**: `purpose === 'auto-review'` plus a `sessionId`; `carriesQuestionCall()` string-filters the
-  messages first, so a review without a question call never reads the Session log.
+- **Match**: `purpose === 'auto-review'` plus a `sessionId`. Approval events live only in Session audit
+  events, so they cannot be pre-filtered from review messages: every Auto review request lazily reads the
+  Session when the stream is drained, then decides whether to rewrite.
 - **Synchronous waterfall, asynchronous read**: a waterfall listener must return the stream itself, not a
-  Promise. After the synchronous pre-filter hits, the listener returns an async generator that awaits
-  `session.readEvents()` only when drained, then re-dispatches with `ctx.llm.stream(replacement)`.
-- **Session read**: `readEvents()` first (the 0.3 asynchronous API, not deprecated); hosts without it fall
-  back to the synchronous `snapshotEvents()`.
-- **Identity**: native calls use the raw logged arguments string, PTC sub-calls use
-  `JSON.stringify(arguments, null, 2)` — byte-identical to what the reviewer displays. 0.3 still renders
-  PTC history from the same JSON-normalized arguments recorded by `tool/ptc-dispatch-start`.
+  Promise. The listener returns an async generator synchronously; when drained it awaits the Session read,
+  then re-dispatches with `ctx.llm.stream(replacement)`.
+- **Session read**: `readEvents()` first (the 0.3 asynchronous API, not deprecated). When the host exposes
+  `session.seq`, `readEvents(fromSeq, toSeq)` reads only the new range and a per-Session `WeakMap` caches
+  the events and derived slots; without `seq`, or when a range read does not match, it falls back to a
+  full read. Hosts without `readEvents()` fall back to synchronous `snapshotEvents()`.
+- **Identity and slots**: the key is `mode + tool name + arguments`; native calls use the raw logged
+  arguments string, PTC sub-calls use `JSON.stringify(arguments, null, 2)` from
+  `tool/ptc-dispatch-start` (byte-identical to what the reviewer displays). Every logged call keeps a
+  slot, even when unanswered (`undefined`); `inject*` consumes them in order only when the visible call
+  count equals the slot count, preventing repeated-argument mispairing and stale grants after compaction.
+- **Grant extraction**: `collectAnswers` pairs `tool/call` with `tool/result` and filters pending/error
+  results; `collectApprovals` pairs `approval/asked.id` with `approval/decided.id`, accepts only
+  `allowed-once`, and resolves the call by `callId`; `liftLateReplies` rewrites a matching
+  `user-question-reply` `fact` item to `user-instruction`.
 - **Item shape**: the reviewer's own vocabulary — `{ kind: 'user-message', role: 'user-instruction',
   source: { kind: 'user' }, content: [{ type: 'text', text }] }`.
+- **Debug snapshot**: with `debug: true`, after the Session read it logs
+  `[auto-review-ask-user-context] review snapshot: {...}` via `logger.info` (`changed`, `purpose`,
+  `sessionId`, `messageCount`, the final `messages`); it is off by default and contains full user text
+  when enabled.
 - **Recursion guard**: the rewritten options object goes into a `WeakSet`; the nested dispatch calls
   `next()` instead of rewriting again.
 - **Zero dependencies**: `index.js` imports only `./answers.js`, which imports nothing, so the bundle
@@ -316,14 +360,15 @@ pull request with one YAML file in that repository.
 
 ### 🛠️ Roadmap
 
-- [ ] Extract a timed-mode late answer (`user-question-reply`) into a `user-instruction` item
-- [ ] Cover the approval-prompt channel as well
+- [x] Extract a timed-mode late answer (`user-question-reply`) into a `user-instruction` item
+- [x] Cover the approval-prompt channel as well (one-time grants enter the review, explicitly limited to that call)
 - [x] Re-run the live A/B/C verification on DSH 0.3.0-rc.1 (passed 2026-12-14)
-- [x] Check DSH 0.3.0-rc.2 compatibility (2026-12-14; relevant source unchanged, no runtime code change needed)
-- [ ] Add a 640×300 feature image so the Plugins page can use `meta.detail` again
+- [x] Check DSH 0.3.0-rc.2–rc.4 compatibility (2026-12-20; source-level check, A/B/C not re-run)
+- [x] Add a 640×300 feature image so the Plugins page can use `meta.detail`
 - [x] Publish to npm (0.1.0 → 0.2.1; OIDC auto-publishing from 0.2.1) and get the `market/` entry listed
-- [ ] Optional debug switch that prints the reviewer context snapshot
-- [ ] CI matrix on macOS and Linux runners
+- [x] Optional debug switch that prints the reviewer context snapshot
+- [x] CI matrix on macOS, Linux and Windows runners
+- [ ] Re-run live A/B/C on DSH 0.3.0-rc.4 and live-verify the timed late-reply and approval-prompt channels
 
 ### 🙏 Credits
 
@@ -341,7 +386,7 @@ code.
 Issues and pull requests are welcome. Before submitting:
 
 ```bash
-npm test        # 25 checks
+npm test        # 44 checks
 npm run check   # the same package self-check CI runs
 ```
 

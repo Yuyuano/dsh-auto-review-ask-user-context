@@ -61,6 +61,9 @@ jobs:
             'README.md',
             'answers.js',
             'cordis.patch.yml',
+            'docs/DETAIL.md',
+            'docs/DETAIL.zh.md',
+            'docs/preview.svg',
             'icon.svg',
             'index.js',
             'locale/en.json',
@@ -80,13 +83,14 @@ jobs:
           NODE
 
   test:
-    name: 单元测试 · Node ${{ matrix.node }}
-    runs-on: ubuntu-latest
+    name: 单元测试 · ${{ matrix.os }} · Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         # DSH 0.3 只支持 Node 24.22.3+ 与 26.13.1+，测试矩阵跟随宿主
+        os: [ubuntu-latest, windows-latest, macos-latest]
         node: ['24', '26']
     steps:
       - uses: actions/checkout@v7
@@ -95,7 +99,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
 
-      - name: 纯逻辑（提取 / 配对 / 插入 / 预筛）
+      - name: 纯逻辑（回答 / 审批 / 迟到回答 / 槽位 / 插入）
         run: node test/answers.test.mjs
 
       - name: 装配（apply + llm/stream 瀑布）

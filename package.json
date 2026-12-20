@@ -1,7 +1,7 @@
 {
   "name": "dsh-auto-review-ask-user-context",
   "version": "0.2.2",
-  "description": "Adds the user's ask_user_question answers to the Auto review reviewer's request context in DeepSeek Harness.",
+  "description": "Adds ask_user_question answers, timed late replies, and one-time approval grants to the DeepSeek Harness Auto review reviewer context.",
   "keywords": [
     "dsh",
     "deepseek-harness",
@@ -38,6 +38,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "docs/*.md",
+    "docs/*.svg",
     "README.md",
     "README.en.md",
     "CHANGELOG.md",
