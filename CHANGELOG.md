@@ -4,12 +4,13 @@
 
 ## v0.2.2（2026-12-20）
 
-> 授权补全版本：补上 timed 迟到回答与审批弹窗的一次性批准，修复重复调用错配，并增加调试快照与增量 Session 读取；已对照 DSH 0.3.0-rc.4，并在 rc.4 上真机复跑 A/B/C 通过。
+> 授权补全版本：补上审批弹窗的一次性批准与设置页通道开关，修复重复调用错配，并增加调试快照与增量 Session 读取；已对照 DSH 0.3.0-rc.4，并在 rc.4 上真机复跑 A/B/C 通过。
 
 ### 新增
 
-- **timed 迟到回答进入评审**：DSH 把窗口关闭后的用户回答记录为 `source.kind: user-question-reply` 的 `user/message`（载荷 `answer_to_pending_question`），Auto review 原本只当它是 `fact`。现在校验来源 `callId`、工具名与载荷后，把该历史条目的 `role` 提升为 `user-instruction`（不重复插入）。
 - **审批弹窗通道**：读取 `approval/asked` → `approval/decided` 审计对，仅采纳 `outcome: allowed-once`，按 `callId` + 工具名找回对应调用后，在它后面插入明确写着“只覆盖当次调用”的 `user-instruction` 条目。`rejected` / `cancelled` / `unavailable` 都不算授权。
+- **设置页与两个通道开关**：新增 `client.js`，在 **设置 → 自动审查用户答复** 注册插件设置页（`settings.section` + 图标），提供「ask_user_question 的回答」与「审批弹窗的『允许一次』」两个开关，默认都开启；开关通过官方 `configForms` 写入当前 profile，可独立关闭，两个都关时不再读取 Session 日志。
+- **Config schema**：`index.js` 导出 `@deepseek-ai/schemastery` 声明的 `Config`（`purpose` / `toolNames` / `answers` / `approvals` / `debug` 及默认值），供设置表单与 profile 校验使用；本地 link 安装时通过 `DSH_INSTALL_DIR` 回退解析宿主自带包。
 - **评审上下文快照调试开关**：配置 `debug: true` 时用 `logger.info` 输出最终评审请求快照（`changed` / `purpose` / `sessionId` / `messageCount` / `messages`）。默认关闭；开启后日志会包含完整用户文本，只应本地排查时使用。
 - **Session 日志增量读取**：宿主有 `session.seq` 时，用 `readEvents(fromSeq, toSeq)` 只读新增范围，并按 Session 用 `WeakMap` 缓存事件与派生槽位；没有 `seq` 或范围读取不匹配时回退全量读取。
 - **插件页功能图**：`locale/*.json` 新增 `meta.detail`，附 `docs/DETAIL.md` / `docs/DETAIL.zh.md` 与 640×300 的 `docs/preview.svg`；`package.json.files` 与 CI 的打包清单同步。
@@ -23,21 +24,22 @@
 ### 兼容性
 
 - `engines.dsh` 恢复为 `^0.3.0-rc.1`（覆盖 `0.3.x`，不包含 `0.4.0`）；`engines.node` 保持 `^24.22.3 || >=26.13.1`。
-- 此前已核对 rc.1 → rc.2 的[发布说明](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2)与相关源码；本次再核对 rc.3 / rc.4 的发布说明与 rc.2 → rc.4 源码树：`auto-review`、`llm`、`session`、`session-store`、`tool-ask-user`、`tool-registry-ptc`、`plugin-compatibility` 等依赖源码未变（只有包版本号与文档变化）。唯一相关改动是 `user-questions` 新增阻塞提问的 Host 超时（`ASK_TIMED_OUT` 错误结果，本插件继续按 `isError` 跳过）；rc.4 上 timed 迟到回答与审批事件形状仍如实现所用。已在 rc.4 上真机复跑 A/B/C 通过（2026-12-20）。
+- 此前已核对 rc.1 → rc.2 的[发布说明](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2)与相关源码；本次再核对 rc.3 / rc.4 的发布说明与 rc.2 → rc.4 源码树：`auto-review`、`llm`、`session`、`session-store`、`tool-ask-user`、`tool-registry-ptc`、`plugin-compatibility` 等依赖源码未变（只有包版本号与文档变化）。唯一相关改动是 `user-questions` 新增阻塞提问的 Host 超时（`ASK_TIMED_OUT` 错误结果，本插件继续按 `isError` 跳过）；审批事件形状仍如实现所用。已在 rc.4 上真机复跑 A/B/C 通过（2026-12-20）。
 - 继续支持没有 `readEvents()` 的宿主（回退同步 `snapshotEvents()`）；`llm/stream` 同步返回 AsyncIterable、`WeakSet` 防递归等不变量未变。
 
 ### 文档 / 版本号
 
-- 版本号保持 `0.2.2`（发版日 2026-12-20）；两个 README 的兼容性表、原理图、测试数、配置表、安全模型与技术细节同步；路线图中迟到回答、审批弹窗、调试开关、功能图与 CI 矩阵标记完成，并更新 rc.4 真机验证状态。
+- 版本号保持 `0.2.2`（发版日 2026-12-20）；两个 README 的兼容性表、原理图、测试数、配置表、安全模型与技术细节同步；路线图中审批弹窗、设置页开关、调试开关、功能图与 CI 矩阵标记完成，并更新 rc.4 真机验证状态。
 - 两个 README 的徽章区新增 dsh.so 风险徽章，链接到该插件在 dsh.so 的条目。
 - `scripts/validate.mjs` 的 `engines.dsh` 校验支持 `>=` 范围（向前兼容）；`AGENTS.md`、`PUBLISHING.md` 与 `docs/agent-guides/releasing.md` 同步 `^0.3.0-rc.1` 的版本范围说明。
 - npm 安装说明改为以 `npm view` 的输出为准，不再记录“某版本尚未发布”的瞬时状态。
 
 ### 测试
 
-- `npm test`：44 项全绿（纯逻辑 23 + 装配 21）。
+- `npm test`：46 项全绿（纯逻辑 22 + 装配 24）。
 - `npm run check`：13 项全绿。
-- 2026-12-20 在 DSH 0.3.0-rc.4 上以本地 link 安装 `0.2.2`，在真实 Auto review 会话复跑 A/B/C 通过：A 授权后删除成功且无 `approval/asked`；B 未授权删除被拒、用户拒绝审批；C 明确回答「不要删除」后被拒并逐字引用原话。timed 迟到回答与审批弹窗两个新通道仅单测。
+- 2026-12-20 在 DSH 0.3.0-rc.4 上以本地 link 安装 `0.2.2`，在真实 Auto review 会话复跑 A/B/C 通过：A 授权后删除成功且无 `approval/asked`；B 未授权删除被拒、用户拒绝审批；C 明确回答「不要删除」后被拒并逐字引用原话。随后临时开启 debug 快照，确认真实 `allowed-once` 被注入为 `user-instruction`（含 “allowed once” 与 “only that exact call”），并恢复 debug 关闭、删除临时快照。
+- `cordis_inspect` 确认真机设置页：`settings.section` 的 `auto-review-ask-user-context` 条目 active（order 60）；`Config.listConfigs` 对该行返回 `status: schema`，`answers` / `approvals` 的默认值均为 `true`。
 - 用 DSH 0.3.0-rc.4 自带的 `semver` 与 `evaluatePluginCompatibility()` 核对清单：`^0.3.0-rc.1` 对 `0.3.0-rc.4` 判定兼容。
 - `npm run pack:dry`：随包文件包含新增的 3 个 docs 文件，与 `package.json.files` / CI 清单一致。
 

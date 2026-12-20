@@ -1,20 +1,19 @@
 /**
- * Host half of the bundle: adds the user's answers, timed late replies and
- * one-time approvals to the Auto review reviewer's request context.
+ * Host half of the bundle: adds the user's answers and one-time approvals to
+ * the Auto review reviewer's request context.
  *
  * The experimental Auto permission preset reviews every tool call with a
  * separate model request assembled from the Session log, and that assembly
  * deliberately keeps only user prompts and assistant tool calls. A blocking
- * `ask_user_question` answer arrives as a tool outcome, a timed question's late
- * reply is a user message whose source the reviewer classifies as a fact, and
- * an approval-prompt grant is only recorded in the audit pair
- * `approval/asked` / `approval/decided`. The reviewer therefore never sees the
- * authorization the user already gave and denies the following medium-risk
- * call. This plugin intercepts the reviewer's own model call on the
- * `llm/stream` waterfall, rebuilds those grants from the Session log, and
- * re-dispatches the request with extra user-history items after the matching
- * calls. Nothing else observes the change: the main conversation, the Session
- * log, and the durable tool outcomes are untouched.
+ * `ask_user_question` answer arrives as a tool outcome, and an approval-prompt
+ * grant is only recorded in the audit pair `approval/asked` /
+ * `approval/decided`. The reviewer therefore never sees the authorization the
+ * user already gave and denies the following medium-risk call. This plugin
+ * intercepts the reviewer's own model call on the `llm/stream` waterfall,
+ * rebuilds those grants from the Session log, and re-dispatches the request
+ * with extra user-history items after the matching calls. Nothing else observes
+ * the change: the main conversation, the Session log, and the durable tool
+ * outcomes are untouched.
  *
  * DSH 0.3 split Session lifecycle, state, and projections and deprecated the
  * synchronous event read. The listener therefore keeps the waterfall's
@@ -27,13 +26,13 @@
  * @module dsh-auto-review-ask-user-context
  */
 
+import { pathToFileURL } from 'node:url'
 import {
   DEFAULT_TOOL_NAMES,
   collectAnswers,
   collectApprovals,
   injectAnswers,
   injectApprovals,
-  liftLateReplies,
 } from './answers.js'
 
 /** Cordis plugin name used by loader diagnostics. */
@@ -44,6 +43,54 @@ export const inject = ['llm', 'sessions']
 
 /** The `purpose` the Auto review integration stamps on its review requests. */
 const DEFAULT_PURPOSE = 'auto-review'
+
+/**
+ * Resolve the Host-provided schemastery package.
+ *
+ * A locally linked bundle sits outside the profile's node_modules (its real
+ * path is the checkout), so a bare import can fail even though the DSH
+ * installation ships the package. The installed-package path is the fallback;
+ * if neither resolves (for example the bundler-less source test), the schema
+ * is omitted and the plugin keeps its defensive defaults.
+ */
+async function loadSchemastery() {
+  try {
+    const { default: schema } = await import('@deepseek-ai/schemastery')
+    if (schema !== undefined) return schema
+  } catch {
+    // Fall through to the installation path.
+  }
+  try {
+    const install = process.env.DSH_INSTALL_DIR
+    if (install !== undefined && install !== '') {
+      const base = install.endsWith('/') || install.endsWith('\\') ? install : `${install}/`
+      const entry = new URL('../schemastery/lib/index.mjs', pathToFileURL(base))
+      const { default: schema } = await import(entry.href)
+      if (schema !== undefined) return schema
+    }
+  } catch {
+    // A source checkout test may have neither Host package layout.
+  }
+  return undefined
+}
+
+const z = await loadSchemastery()
+
+/**
+ * Row configuration schema. The two channel switches are also the fields
+ * rendered by the plugin's Settings page; both default to on. `debug` is kept
+ * as a deliberate, off-by-default troubleshooting switch because its logger
+ * output contains the complete review context.
+ */
+export const Config = z === undefined
+  ? undefined
+  : z.object({
+      purpose: z.string().default(DEFAULT_PURPOSE).description('The purpose marker of Auto review requests.'),
+      toolNames: z.array(z.string()).default([...DEFAULT_TOOL_NAMES]).description('Tools whose recorded outcome is a user answer.'),
+      answers: z.boolean().default(true).description('Add ask_user_question answers to the Auto review context.'),
+      approvals: z.boolean().default(true).description('Add one-time approval-prompt grants to the Auto review context.'),
+      debug: z.boolean().default(false).description('Log the final reviewer context snapshot. Contains the full conversation text.'),
+    })
 
 /** Report one unexpected failure without ever breaking the review path. */
 function report(ctx, message, error) {
@@ -162,15 +209,18 @@ function candidate(ctx, options, purpose, rewritten) {
  *
  * @returns the re-dispatchable options, or `undefined` when no grant applies.
  */
-async function rewrite(options, selected, toolNames, rewritten, ledger) {
+async function rewrite(options, selected, toolNames, channels, rewritten, ledger) {
+  if (!channels.answers && !channels.approvals) return undefined
   const state = await ledger(selected.session)
   let messages = options.messages
-  const withAnswers = injectAnswers(messages, state.answers, toolNames)
-  if (withAnswers !== undefined) messages = withAnswers
-  const withApprovals = injectApprovals(messages, state.approvals)
-  if (withApprovals !== undefined) messages = withApprovals
-  const withLateReplies = liftLateReplies(messages, toolNames)
-  if (withLateReplies !== undefined) messages = withLateReplies
+  if (channels.answers) {
+    const withAnswers = injectAnswers(messages, state.answers, toolNames)
+    if (withAnswers !== undefined) messages = withAnswers
+  }
+  if (channels.approvals) {
+    const withApprovals = injectApprovals(messages, state.approvals)
+    if (withApprovals !== undefined) messages = withApprovals
+  }
   if (messages === options.messages) return undefined
   const next = { ...options, messages }
   // Mark the replacement so the re-dispatched waterfall call resolves to the
@@ -208,8 +258,8 @@ function logReviewSnapshot(ctx, options, messages, changed) {
  * Install the review-request rewrite.
  *
  * @param ctx - owning context; the listener is disposed with it.
- * @param config - optional `purpose`, `toolNames` overrides and `debug` switch
- *   from the row's config.
+ * @param config - optional `purpose`, `toolNames` overrides, `answers` and
+ *   `approvals` channel switches (both default on), and the `debug` switch.
  */
 export function apply(ctx, config = {}) {
   const purpose = typeof config?.purpose === 'string' && config.purpose !== ''
@@ -219,6 +269,10 @@ export function apply(ctx, config = {}) {
     ? config.toolNames.filter(name => typeof name === 'string' && name !== '')
     : []
   const toolNames = configured.length > 0 ? configured : [...DEFAULT_TOOL_NAMES]
+  const channels = {
+    answers: config?.answers !== false,
+    approvals: config?.approvals !== false,
+  }
   const debug = config?.debug === true
   const rewritten = new WeakSet()
   const ledger = createLedgerReader(toolNames)
@@ -238,7 +292,7 @@ export function apply(ctx, config = {}) {
     return (async function* () {
       let replacement
       try {
-        replacement = await rewrite(options, selected, toolNames, rewritten, ledger)
+        replacement = await rewrite(options, selected, toolNames, channels, rewritten, ledger)
       } catch (error) {
         report(ctx, 'could not add the user\'s answers to an Auto review request', error)
         yield* next()

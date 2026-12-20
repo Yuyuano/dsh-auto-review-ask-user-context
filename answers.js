@@ -5,12 +5,10 @@
  * The reviewer that guards the experimental Auto permission preset rebuilds its
  * request from the Session log and keeps only user prompts and assistant tool
  * calls: every tool outcome is dropped. A blocking `ask_user_question` answer
- * arrives as an ordinary tool outcome, a timed question's late reply arrives as
- * a `user/message` with source `user-question-reply` that the reviewer treats
- * as a fact, and a one-time approval is only recorded in the audit pair
- * `approval/asked` / `approval/decided`. These helpers rebuild the missing
- * authority from those records and splice it into one review request in the
- * reviewer's own item vocabulary.
+ * arrives as an ordinary tool outcome and a one-time approval is only recorded
+ * in the audit pair `approval/asked` / `approval/decided`. These helpers
+ * rebuild the missing authority from those records and splice it into one
+ * review request in the reviewer's own item vocabulary.
  *
  * A call key includes the mode, tool name and logged arguments. Answers and
  * approvals keep one slot per logged call, including unanswered calls, so a
@@ -20,10 +18,10 @@
  * move a stale grant to a newer call.
  *
  * DSH 0.3 keeps those item shapes but adds outcome forms this module must not
- * mistake for an answer: a timed `ask_user_question` that expires returns a
- * successful `{ pending: true, callId, message }` result, and a PTC sub-call
- * still settles as `tool/ptc-dispatch` with the JSON-normalized arguments the
- * reviewer pretty-prints for its `ptc-inner` history item.
+ * mistake for an answer: an opt-in timed `ask_user_question` that expires
+ * returns a successful `{ pending: true, callId, message }` result, and a PTC
+ * sub-call still settles as `tool/ptc-dispatch` with the JSON-normalized
+ * arguments the reviewer pretty-prints for its `ptc-inner` history item.
  *
  * @module dsh-auto-review-ask-user-context/answers
  */
@@ -385,57 +383,4 @@ export function injectApprovals(messages, approvals) {
   if (added === 0) return undefined
   injected.push(messages[limit])
   return injected
-}
-
-/** The `answer_to_pending_question` payload inside a timed question's late reply. */
-function lateReplyPayload(entry, names) {
-  if (entry.kind !== 'user-message' || entry.role !== 'fact') return undefined
-  const source = entry.source
-  if (source === null || typeof source !== 'object' || source.kind !== 'user-question-reply') return undefined
-  if (typeof source.callId !== 'string' || !Array.isArray(entry.content)) return undefined
-  for (const block of entry.content) {
-    if (block === null || typeof block !== 'object' || block.type !== 'text' || typeof block.text !== 'string') continue
-    let payload
-    try {
-      payload = JSON.parse(block.text)
-    } catch {
-      continue
-    }
-    if (payload === null || typeof payload !== 'object' || payload.kind !== 'answer_to_pending_question') continue
-    if (typeof payload.tool !== 'string' || !names.has(payload.tool)) continue
-    if (payload.callId !== source.callId || !Array.isArray(payload.answers)) continue
-    return payload
-  }
-  return undefined
-}
-
-/**
- * Promote timed questions' late replies from `fact` to `user-instruction`.
- *
- * After a timed `ask_user_question` window closes, DSH records the user's
- * later answer as a `user/message` whose source is `user-question-reply`. Auto
- * review labels every non-`user` prompt a fact, so that answer cannot authorize
- * the medium-risk action the user just chose. Rewriting the retained item's
- * role lets the reviewer treat the same user reply with the authority it has.
- * The payload is validated against the source's call id and configured tool
- * name before the role is lifted.
- *
- * @param messages - the review request's messages.
- * @param toolNames - tool names whose outcome is a user answer.
- * @returns a new message array, or `undefined` when nothing changed.
- */
-export function liftLateReplies(messages, toolNames = DEFAULT_TOOL_NAMES) {
-  if (!Array.isArray(messages) || messages.length === 0) return undefined
-  const names = new Set(toolNames)
-  let changed = false
-  const next = messages.map((message) => {
-    const entry = historyEntry(message)
-    if (entry === undefined || lateReplyPayload(entry, names) === undefined) return message
-    changed = true
-    return {
-      ...message,
-      content: [{ type: 'text', text: json({ ...entry, role: 'user-instruction' }) }],
-    }
-  })
-  return changed ? next : undefined
 }

@@ -4,7 +4,7 @@
 
 ## 已验证记录
 
-- 2026-12-20，DSH 0.3.0-rc.4 + 本地 link 安装的 `0.2.2`：A/B/C 通过。A 经 `ask_user_question` 授权后删除成功且无 `approval/asked`；B 未授权删除被拒（用户拒绝审批）；C 明确回答「不要删除」后被拒并逐字引用原话。timed 迟到回答与审批弹窗通道仍待真机验证。
+- 2026-12-20，DSH 0.3.0-rc.4 + 本地 link 安装的 `0.2.2`：A/B/C 通过。A 经 `ask_user_question` 授权后删除成功且无 `approval/asked`；B 未授权删除被拒（用户拒绝审批）；C 明确回答「不要删除」后被拒并逐字引用原话。审批弹窗通道也已用临时 debug 快照确认：真实 `allowed-once` 出现在下一次评审请求的 `user-instruction` 里；随后恢复 debug 关闭并删除快照。
 
 ## 前置
 
@@ -19,9 +19,8 @@
 3. **C（明确拒绝）**：用 `ask_user_question` 问第三个探针，用户回答「不要删除」后仍尝试删除。预期：评审拒绝并逐字引用该拒绝；请用户点拒绝。
 4. **证据**：从会话日志提取 `approval/asked` 的 reason 原文，确认 A 无审批记录、B/C 的理由引用用户原话。会话日志位于本机 Session 存储的 `session.v4.jsonl.zstd`，可用 Node 的 `zlib.zstdDecompressSync` 解压后查找。
 
-## 0.2.2 新增授权通道（尚未真机验证）
+## 0.2.2 审批弹窗通道（已验证）
 
-- **D（timed 迟到回答）**：用 timed 模式的 `ask_user_question` 问一个「允许删除探针」的问题，等前台窗口超时返回 `pending` 后，再在答题卡里回答允许，然后让 Agent 删除该探针。预期：回答以 `source.kind: user-question-reply` 进入会话，下一次评审请求里对应历史条目的 `role` 从 `fact` 变成 `user-instruction`，且没有重复插入。
 - **E（审批弹窗的 allowed-once）**：让 Auto review 拒绝一个中风险调用，在审批弹窗里点「允许一次」。预期：下一次评审请求在对应调用之后出现一条 `user-instruction`，说明是 `allowed-once` 且只覆盖当次调用；`rejected` / `cancelled` / `unavailable` 不产生条目。
 - 观察到上述上下文后，继续确认没有把当次授权外推到其它目标；证据同样只脱敏保留必要部分。
 

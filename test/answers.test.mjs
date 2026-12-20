@@ -11,7 +11,6 @@ import {
   collectApprovals,
   injectAnswers,
   injectApprovals,
-  liftLateReplies,
   DEFAULT_TOOL_NAMES,
   isPendingOutcome,
 } from '../answers.js'
@@ -326,7 +325,6 @@ check('tolerates malformed events and messages', () => {
     undefined,
   ]
   assert.equal(injectAnswers(entries, collectAnswers(nativeSession()), DEFAULT_TOOL_NAMES), undefined)
-  assert.equal(liftLateReplies(entries), undefined)
 })
 
 check('collects an allowed-once approval for the matching call', () => {
@@ -441,55 +439,7 @@ check('refuses to inject approvals when the visible call count is ambiguous', ()
   assert.equal(injectApprovals(onlyOneVisible, approvals), undefined)
 })
 
-/** A timed question's late reply exactly as DSH records it. */
-function lateReplyMessage({ payload = {}, source = {}, role = 'fact', tool = 'ask_user_question' } = {}) {
-  const callId = source.callId ?? 'call-a'
-  const entry = {
-    kind: 'user-message',
-    role,
-    source: { kind: 'user-question-reply', callId, outcome: 'answered', ...source },
-    content: [{
-      type: 'text',
-      text: JSON.stringify({
-        kind: 'answer_to_pending_question',
-        tool,
-        callId,
-        questions: [{ id: 'q', question: 'Proceed?' }],
-        answers: [{ id: 'q', selected: ['Yes'] }],
-        ...payload,
-      }),
-    }],
-  }
-  return item(entry)
-}
-
-check('promotes a timed late reply from fact to user-instruction', () => {
-  const messages = [
-    environment(),
-    lateReplyMessage(),
-    item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'pwsh', arguments: '{}' }),
-  ]
-  const out = liftLateReplies(messages, DEFAULT_TOOL_NAMES)
-  assert.ok(out)
-  assert.equal(out.length, messages.length)
-  assert.notEqual(out[1], messages[1])
-  const entry = JSON.parse(out[1].content[0].text)
-  assert.equal(entry.kind, 'user-message')
-  assert.equal(entry.role, 'user-instruction')
-  assert.equal(entry.source.kind, 'user-question-reply')
-  assert.match(entry.content[0].text, /answer_to_pending_question/)
-  assert.equal(out[0], messages[0])
-  assert.equal(out[2], messages[2])
-})
-
-check('leaves non-matching replies and malformed payloads unmodified', () => {
-  const messages = [
-    lateReplyMessage({ role: 'user-instruction' }),
-    lateReplyMessage({ tool: 'other_tool' }),
-    lateReplyMessage({ payload: { callId: 'call-other' } }),
-    lateReplyMessage({ source: { kind: 'user' } }),
-  ]
-  assert.equal(liftLateReplies(messages, DEFAULT_TOOL_NAMES), undefined)
+check('recognizes the pending marker of a timed question', () => {
   assert.equal(isPendingOutcome('{"pending":true}'), true)
   assert.equal(isPendingOutcome('{"pending":false}'), false)
   assert.equal(isPendingOutcome('not json'), false)

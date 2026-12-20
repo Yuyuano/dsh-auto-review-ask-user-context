@@ -41,25 +41,6 @@ const REVIEW_MESSAGES = [
   item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'pwsh', arguments: '{}' }),
 ]
 
-/** A timed question's late reply as DSH records it (source user-question-reply). */
-function lateReplyItem() {
-  return item({
-    kind: 'user-message',
-    role: 'fact',
-    source: { kind: 'user-question-reply', callId: 'call-a', outcome: 'answered' },
-    content: [{
-      type: 'text',
-      text: JSON.stringify({
-        kind: 'answer_to_pending_question',
-        tool: 'ask_user_question',
-        callId: 'call-a',
-        questions: [{ id: 'q', question: 'Proceed?' }],
-        answers: [{ id: 'q', selected: ['Yes'] }],
-      }),
-    }],
-  })
-}
-
 /** Minimal Cordis-shaped stub: one waterfall listener chain plus a stub adapter. */
 function harness(options = {}) {
   const state = {
@@ -355,18 +336,44 @@ await check('does not add a rejected approval', async () => {
   assert.equal(state.adapterCalls[0].messages, messages)
 })
 
-await check('promotes a timed late reply to a user instruction', async () => {
+await check('honors the answers channel switch', async () => {
   const { ctx, state } = harness()
-  apply(ctx)
-  const messages = [REVIEW_MESSAGES[0], lateReplyItem(), REVIEW_MESSAGES[2]]
+  apply(ctx, { answers: false })
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
+})
+
+await check('honors the approvals channel switch', async () => {
+  const args = '{"command":"rm probe"}'
+  const events = [
+    { type: 'tool/call', data: { callId: 'c1', name: 'pwsh', arguments: args } },
+    { type: 'approval/asked', data: { id: 'a1', toolName: 'pwsh', callId: 'c1', reason: 'Auto review denied this call' } },
+    { type: 'approval/decided', data: { id: 'a1', outcome: 'allowed-once' } },
+  ]
+  const { ctx, state } = harness({ events })
+  apply(ctx, { approvals: false })
+  const messages = [
+    REVIEW_MESSAGES[0],
+    item({ kind: 'tool-call', role: 'fact', mode: 'native', name: 'pwsh', arguments: args }),
+    REVIEW_MESSAGES[2],
+  ]
   await drain(ctx.llm.stream(review(messages)))
-  const request = state.adapterCalls[0]
-  assert.equal(request.messages.length, messages.length)
-  const entry = JSON.parse(request.messages[1].content[0].text)
-  assert.equal(entry.kind, 'user-message')
-  assert.equal(entry.role, 'user-instruction')
-  assert.equal(entry.source.kind, 'user-question-reply')
-  assert.equal(JSON.parse(messages[1].content[0].text).role, 'fact', 'the original request object is untouched')
+  assert.equal(state.adapterCalls[0].messages, messages)
+})
+
+await check('keeps the answers channel working when approvals is off', async () => {
+  const { ctx, state } = harness()
+  apply(ctx, { approvals: false })
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.adapterCalls[0].messages.length, REVIEW_MESSAGES.length + 1)
+})
+
+await check('does not read the Session when both channels are off', async () => {
+  const { ctx, state } = harness()
+  apply(ctx, { answers: false, approvals: false })
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.reads, 0)
+  assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
 })
 
 await check('reads only the newly appended Session range on later reviews', async () => {

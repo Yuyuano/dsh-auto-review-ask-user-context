@@ -40,7 +40,7 @@ jobs:
 
       - name: 语法闸门（node --check）
         run: |
-          for file in index.js answers.js scripts/validate.mjs test/*.mjs; do
+          for file in index.js client.js answers.js scripts/validate.mjs test/*.mjs; do
             echo "checking $file"
             node --check "$file"
           done
@@ -60,6 +60,7 @@ jobs:
             'README.en.md',
             'README.md',
             'answers.js',
+            'client.js',
             'cordis.patch.yml',
             'docs/DETAIL.md',
             'docs/DETAIL.zh.md',
@@ -99,10 +100,10 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
 
-      - name: 纯逻辑（回答 / 审批 / 迟到回答 / 槽位 / 插入）
+      - name: 纯逻辑（回答 / 审批 / 槽位 / 插入）
         run: node test/answers.test.mjs
 
-      - name: 装配（apply + llm/stream 瀑布）
+      - name: 装配（apply + 通道开关 + llm/stream 瀑布）
         run: node test/plugin.test.mjs
 
   bundle:

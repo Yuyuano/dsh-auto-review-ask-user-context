@@ -101,7 +101,13 @@ check('入口 / 图标 / locale 导出指向真实文件', () => {
   requireFile(icon)
   assert(exports['./locale/*.json'] !== undefined, 'exports 缺少 "./locale/*.json"')
   assert(existsSync(join(root, 'locale')), '缺少 locale 目录')
-  return `${entry}, ${icon}`
+  const client = exports['./client']
+  assert(typeof client === 'string', 'exports 缺少 "./client"')
+  requireFile(client)
+  assert(manifest.files?.some(entry => entry === client || entry === client.replace(/^\.\//, '')), 'package.json files 未包含 client 入口')
+  assert(manifest.dsh?.client?.platform === 'web', 'dsh.client.platform 必须为 web')
+  assert(Array.isArray(manifest.dsh?.client?.inject), 'dsh.client.inject 必须是数组')
+  return `${entry}, ${client}, ${icon}`
 })
 
 check('bundle patch 声明与行 id 一致', () => {
@@ -157,15 +163,18 @@ check('插件图标合规', () => {
   return `${bytes} 字节`
 })
 
-check('运行时零依赖、只相对导入', () => {
+check('运行时零第三方依赖（宿主 schemastery 除外）', () => {
   for (const source of ['index.js', 'answers.js']) {
     const code = readText(source)
     assert(!code.includes('require('), `${source} 使用了 require(`)
-    assert(!code.includes('@deepseek-ai/'), `${source} 引用了 @deepseek-ai/*`)
     for (const specifier of importSpecifiers(code)) {
-      assert(specifier.startsWith('./') || specifier.startsWith('../'), `${source} 含非相对导入：${specifier}`)
+      const allowed = specifier.startsWith('./')
+        || specifier.startsWith('../')
+        || (source === 'index.js' && (specifier === '@deepseek-ai/schemastery' || specifier.startsWith('node:')))
+      assert(allowed, `${source} 含非白名单导入：${specifier}`)
     }
   }
+  assert(importSpecifiers(readText('answers.js')).length === 0, 'answers.js 不应有任何 import')
   const entry = readText('index.js')
   for (const exported of ['apply', 'name', 'inject']) {
     assert(new RegExp(`export\\s+(?:const|function)\\s+${exported}\\b`).test(entry), `index.js 未导出 ${exported}`)

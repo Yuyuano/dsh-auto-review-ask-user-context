@@ -6,8 +6,9 @@
 
 | 路径 | 职责 |
 |---|---|
-| `index.js` | Host 入口：`apply()`、同步 `llm/stream` 监听、惰性异步 Session 读取与按 `session.seq` 增量缓存、调试快照、`WeakSet` 重分发防递归 |
-| `answers.js` | 纯函数：`collectAnswers`、`collectApprovals`、`injectAnswers`、`injectApprovals`、`liftLateReplies`、`callKey`、`isPendingOutcome` |
+| `index.js` | Host 入口：`apply()`、`Config` schema、同步 `llm/stream` 监听、惰性异步 Session 读取与按 `session.seq` 增量缓存、通道开关、调试快照、`WeakSet` 重分发防递归 |
+| `client.js` | Client 入口：`settings.section` + 图标的「自动审查用户答复」设置页；两个通道开关通过 `configForms` 读写 |
+| `answers.js` | 纯函数：`collectAnswers`、`collectApprovals`、`injectAnswers`、`injectApprovals`、`callKey`、`isPendingOutcome` |
 | `cordis.patch.yml` | 插入 `auto-review-ask-user-context` 行 |
 | `locale/en.json`、`locale/zh.json` | 插件页 `meta.title` / `meta.description` / `meta.detail` |
 | `icon.svg` | 插件图标 |
@@ -26,15 +27,16 @@
 
 - `callKey` 包含 `mode`、工具名与 arguments：原生按原始 logged arguments 字符串，PTC 按评审看到的格式化 JSON。
 - 每个日志调用都占一个答案 / 审批槽位（未回答为 `undefined`）；同参数第一次 pending、第二次回答时必须贴第二次。评审可见调用数与槽位数不一致（压缩）时保守跳过。
-- 失败、报错、取消的结果永不当成回答；timed `ask_user_question` 的 `{ pending: true }` 超时结果永不当成回答。
+- 失败、报错、取消的结果永不当成回答；`{ pending: true }` 的未回答结果永不当成回答。
 - 审批只采纳 `allowed-once`，按 `approval/asked.id` 与 `approval/decided.id` 配对并用 `callId` + 工具名匹配；注入文案明确只覆盖当次调用。
-- timed 迟到回答只有 `source.kind: user-question-reply` 且 `answer_to_pending_question` 载荷的 `callId`、工具名都对得上时，才从 `fact` 提升为 `user-instruction`。
 - 回答 / 审批条目插在对应调用之后，最后一条消息（待审调用）保持最后且逐字节不变。
 - 每条 Auto review 请求都会在消费流时懒读 Session（审批事件不在评审消息里，无法预筛）；有 `session.seq` 时用 `readEvents(fromSeq, toSeq)` 只读增量并缓存。
+- `answers` / `approvals` 开关默认 `true`、可独立关闭；两个都关时不读 Session；`Config` 的默认值与设置页的 `configForms` 表单通过同一个 Host schema 校验。
 - 会话不存在、读取抛错 / 返回非数组、重新分发失败时原样返回未修补请求（fail open）。
 - 优先 `readEvents()`（0.3 异步 API），只有同步 `snapshotEvents()` 的宿主也能工作。
 - 监听器以 `{ global: true, prepend: true }` 注册，改写不会让其它 `llm/stream` 监听器被包裹两次。
 - `debug: true` 才把最终评审上下文快照交给 `logger.info`；默认不输出，开启后含完整用户文本。
+- 设置页注册 `settings.section`（`id: auto-review-ask-user-context`，order 60）和 `settings.section.icon`；只通过 `ctx.configForms` 的 `include:auto-review-ask-user-context` 表单读写，不在浏览器里存设置。
 
 ## 改动清单
 
