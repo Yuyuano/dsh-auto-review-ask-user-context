@@ -84,7 +84,7 @@ check('清单字段完整', () => {
   assert(Array.isArray(manifest.keywords) && manifest.keywords.length > 0, '缺少 keywords')
   assert(typeof manifest.engines?.node === 'string' && manifest.engines.node.length > 0, '缺少 engines.node')
   assert(
-    typeof manifest.engines?.dsh === 'string' && /^\^?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(manifest.engines.dsh),
+    typeof manifest.engines?.dsh === 'string' && /^(?:\^|>=)?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(manifest.engines.dsh),
     `engines.dsh 缺失或不是 semver 范围：${manifest.engines?.dsh}`,
   )
   assert(manifest.repository?.url?.includes('github.com'), '缺少 GitHub repository.url')

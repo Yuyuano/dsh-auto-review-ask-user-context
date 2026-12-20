@@ -2,16 +2,17 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A524.22.3-brightgreen)
-![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.1-4f46e5)
-![Version](https://img.shields.io/badge/version-0.2.1-green.svg)
+![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-4f46e5)
+![Version](https://img.shields.io/badge/version-0.2.2-green.svg)
 ![npm](https://img.shields.io/npm/v/dsh-auto-review-ask-user-context)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 [![CI](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml)
 [![Release](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml)
 [![Publish](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml)
+[![dsh.so risk](https://cdn.dsh.so/badge/dsh-auto-review-ask-user-context-yuyuano.svg)](https://www.dsh.so/artifact/dsh-auto-review-ask-user-context-yuyuano/?ref=badge)
 
-**v0.2.1** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [English](README.en.md)
+**v0.2.2** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [English](README.en.md)
 
 ---
 
@@ -53,17 +54,19 @@ DSH 在激活 bundle 时会用 `package.json` 的 **`engines.dsh`** 校验正在
 而不是加载后再出错。本仓库当前声明：
 
 ```json
-{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": "^0.3.0-rc.1" } }
+{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": ">=0.3.0-rc.1" } }
 ```
 
 | 插件版本 | DSH 版本 | 说明 |
 |---------|----------|------|
-| **`0.2.1`（当前）** | **`^0.3.0-rc.1`** | 运行逻辑与 0.2.0 相同（`index.js` / `answers.js` 未改）；发布链路改为 OIDC 自动发布，并记录 0.3 真机验证 |
+| **`0.2.2`（当前）** | **`>=0.3.0-rc.1`** | 核对 **DSH 0.3.0-rc.2**：发布说明、升级指南与相关源码均无影响本插件的变更，运行逻辑与 0.2.1 相同；版本门禁放宽为只设下限、不设上界 |
+| `0.2.1` | `^0.3.0-rc.1` | 运行逻辑与 0.2.0 相同（`index.js` / `answers.js` 未改）；发布链路改为 OIDC 自动发布，并记录 0.3 真机验证 |
 | `0.2.0` | `^0.3.0-rc.1` | 按 **DSH 0.3.0-rc.1** 的评审请求与 Session API 核对：改用 0.3 的异步 `readEvents()`（保留 `snapshotEvents()` 回退），忽略 timed 提问超时返回的 pending 结果 |
 | `0.1.0`（npm 已发布） | 未声明（任意版本都会加载） | 首个版本，按 DSH 0.2.x 编写并真机验证；仍用同步 `snapshotEvents()`，未过滤 timed 的 pending 结果 |
 
-- **`^0.3.0-rc.1` 的边界**：接受 `0.3.0-rc.1`、将来的 `0.3.0` 正式版与 `0.3.x` 补丁版，但**不会**在未验证的 `0.4.0` 上加载；
-  要让新版本加载，需先按新版本核对评审请求结构，再同步 `engines.dsh`。
+- **`>=0.3.0-rc.1` 的边界**：接受 `0.3.0-rc.1`、`0.3.0-rc.2` 及其后的所有版本，**不设上界**（也包括尚未逐一核对过的
+  `0.4.0` 等未来版本）。0.2.2 已核对 rc.2 的发布说明、升级指南与相关源码，运行代码无需改动。未来版本若改变
+  评审请求或 Session 接口，插件会按 fail-open 退化为未修补请求，而不是阻断评审；升级 DSH 后仍建议先跑测试并做真机核对。
 - **Node.js**：DSH 0.3.0 起要求 Node **24.22.3+**（24.x 线）或 **26.13.1+**（26.x 线）；本包 `engines.node` 与之一致。
   插件代码本身只用到更老的语法，Node 版本限制来自宿主。
 - **Auto review 集成**：profile 必须带 `@deepseek-ai/dsh-experimental-auto-review`，且会话权限模式切到 **Auto review**；否则插件不做任何事。
@@ -96,12 +99,12 @@ dsh plugin --profile desktop add ./dsh-auto-review-ask-user-context
 # 预构建安装，免 allowBuilds 构建授权
 dsh plugin --profile desktop add dsh-auto-review-ask-user-context
 
-# 先确认 npm 上的版本（仓库当前为 0.2.1；npm 上最新版本以这里为准）
+# 先确认 npm 上的版本（仓库当前为 0.2.2；npm 上最新版本以这里为准）
 npm view dsh-auto-review-ask-user-context version
 ```
 
-> npm 官方源已发布 `0.2.0` 及更早版本；`0.2.1` 起由 [`publish.yml`](.github/workflows/publish.yml) 通过 OIDC
-> 随 `v*` 标签自动发布，细节见 [PUBLISHING.md](PUBLISHING.md)。
+> npm 官方源当前已发布 `0.2.1` 及更早版本；仓库中的 `0.2.2` 尚未发布，推送 `v*` 标签后由
+> [`publish.yml`](.github/workflows/publish.yml) 通过 OIDC 自动发布，细节见 [PUBLISHING.md](PUBLISHING.md)。
 > `0.1.0` 没有 `engines.dsh`，在 DSH 0.3 上也会加载，但缺少 0.2.0 起针对 0.3 的适配。
 
 > 前提：profile 中带有实验性 Auto 审查集成（`@deepseek-ai/dsh-experimental-auto-review`），
@@ -178,6 +181,11 @@ B、C 两行是「回答确实进入评审批次」的直接证据：这些回�
 B、C 的拒绝理由只可能来自会被评审丢弃的工具结果，却逐字出现在裁决里——这是 DSH 0.3 上回答确实进入
 评审批次的直接证据；同时 A 的授权没有被外推到别的目标。
 
+**DSH 0.3.0-rc.2（2026-12-14 兼容性核对，未重复 A/B/C 实测）**：对照
+[官方 Release Notes](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2)、升级指南与
+rc.1 → rc.2 的源码差异，rc.2 的变更只涉及 Computer Use、旧 `agents` 配置的启动修复和会话面板展开；
+本插件依赖的评审请求、`llm/stream`、`sessions`、`ask_user_question` 与 Session 事件结构均未变化，因此运行代码无需修改。
+
 ### 📁 项目结构
 
 ```
@@ -221,10 +229,10 @@ dsh-auto-review-ask-user-context/
 **发版流程**（版本号只改 `package.json` 的 `version`）：
 
 ```bash
-# 1) 改 package.json 的 version，并在 CHANGELOG.md 记录本次变更；确认 engines.dsh 已按验证过的 DSH 版本更新
+# 1) 改 package.json 的 version，并在 CHANGELOG.md 记录本次变更；确认 engines.dsh 的下限与已核对版本一致（当前 >=0.3.0-rc.1）
 # 2) 提交后打标签推送：CI 跑测试，release.yml 创建 GitHub Release，publish.yml 通过 OIDC 自动发 npm
-git commit -am "chore(release): v0.2.1"
-git tag v0.2.1
+git commit -am "chore(release): v0.2.2"
+git tag v0.2.2
 git push origin main --tags
 ```
 
@@ -290,6 +298,7 @@ git push origin main --tags
 - [ ] 把 timed 模式的迟到回答（`user-question-reply`）提取为 `user-instruction` 条目
 - [ ] 覆盖 approval 弹窗通道（用户批准过的动作同样进入评审批次）
 - [x] 在 DSH 0.3.0-rc.1 上复跑真机 A/B/C 验证（2026-12-14 通过）
+- [x] 核对 DSH 0.3.0-rc.2 兼容性（2026-12-14；相关源码无变化，无需改动运行代码）
 - [ ] 为 `meta.detail` 补一张 640×300 的功能示意图（当前插件页回退显示本 README）
 - [x] 发布到 npm（0.1.0 → 0.2.1；0.2.1 起由 `publish.yml` 以 OIDC 自动发布），`market/` 条目已收录
 - [ ] 增加"评审上下文快照"调试开关，便于排查评审为何拒绝

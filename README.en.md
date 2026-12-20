@@ -2,16 +2,17 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A524.22.3-brightgreen)
-![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.1-4f46e5)
-![Version](https://img.shields.io/badge/version-0.2.1-green.svg)
+![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-4f46e5)
+![Version](https://img.shields.io/badge/version-0.2.2-green.svg)
 ![npm](https://img.shields.io/npm/v/dsh-auto-review-ask-user-context)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 [![CI](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/ci.yml)
 [![Release](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/release.yml)
 [![Publish](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml)
+[![dsh.so risk](https://cdn.dsh.so/badge/dsh-auto-review-ask-user-context-yuyuano.svg)](https://www.dsh.so/artifact/dsh-auto-review-ask-user-context-yuyuano/?ref=badge)
 
-**v0.2.1** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [中文](README.md)
+**v0.2.2** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [中文](README.md)
 
 ---
 
@@ -57,18 +58,21 @@ DSH checks a bundle's **`engines.dsh`** when activating it: a version outside th
 bundle instead of loading it and failing later. This repository declares:
 
 ```json
-{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": "^0.3.0-rc.1" } }
+{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": ">=0.3.0-rc.1" } }
 ```
 
 | Plugin version | DSH version | Notes |
 |---------|----------|------|
-| **`0.2.1` (current)** | **`^0.3.0-rc.1`** | Same runtime logic as 0.2.0 (`index.js` / `answers.js` unchanged); the release path now uses OIDC auto-publishing and records the DSH 0.3 live verification |
+| **`0.2.2` (current)** | **`>=0.3.0-rc.1`** | Checked against **DSH 0.3.0-rc.2**: release notes, upgrade guide and relevant source show no change affecting this bundle, so runtime logic is the same as 0.2.1; the version gate now has a lower bound only |
+| `0.2.1` | `^0.3.0-rc.1` | Same runtime logic as 0.2.0 (`index.js` / `answers.js` unchanged); the release path now uses OIDC auto-publishing and records the DSH 0.3 live verification |
 | `0.2.0` | `^0.3.0-rc.1` | Checked against the **DSH 0.3.0-rc.1** review request and Session APIs: reads through the 0.3 asynchronous `readEvents()` (with a `snapshotEvents()` fallback) and ignores the pending result a timed question returns on timeout |
 | `0.1.0` (published on npm) | undeclared (loads on any version) | First release, written for and live-verified on DSH 0.2.x; still uses the synchronous `snapshotEvents()` and does not filter timed pending results |
 
-- **What `^0.3.0-rc.1` accepts**: `0.3.0-rc.1`, the future stable `0.3.0`, and `0.3.x` patch releases — but
-  **not** an unverified `0.4.0`. Supporting a new release means re-checking the review request shape
-  against it and updating `engines.dsh`.
+- **What `>=0.3.0-rc.1` accepts**: `0.3.0-rc.1`, `0.3.0-rc.2`, and every later release — there is **no upper bound**,
+  so future releases such as `0.4.0` load even before they are individually checked. 0.2.2 checked rc.2's release
+  notes, upgrade guide and relevant source; no runtime code change was needed. If a future DSH release changes the
+  review request or Session APIs, this bundle falls back to unpatched behavior (fail-open) rather than blocking
+  review; running the tests and a live check after a DSH upgrade is still recommended.
 - **Node.js**: DSH 0.3.0 requires Node **24.22.3+** (24.x line) or **26.13.1+** (26.x line); this
   package's `engines.node` matches that range. The limit comes from the host, not from this plugin's syntax.
 - **Auto review integration**: the profile must carry `@deepseek-ai/dsh-experimental-auto-review` and the
@@ -103,14 +107,14 @@ A local directory install is linked, so keep the directory in place. The row id 
 # Prebuilt install from the registry: no allowBuilds approval step
 dsh plugin --profile desktop add dsh-auto-review-ask-user-context
 
-# Check which version npm actually has (the repository is at 0.2.1)
+# Check which version npm actually has (the repository is at 0.2.2)
 npm view dsh-auto-review-ask-user-context version
 ```
 
-> `0.2.0` and earlier are published on the official npm registry and mirrored by npmmirror; from `0.2.1`
-> on, [`publish.yml`](.github/workflows/publish.yml) publishes through OIDC on every `v*` tag — see
-> [PUBLISHING.md](PUBLISHING.md). `0.1.0` declares no `engines.dsh`, so it still loads on DSH 0.3, but
-> without the 0.3 adaptations added in 0.2.0.
+> `0.2.1` and earlier are currently published on the official npm registry; the repository's `0.2.2` is not
+> published yet and will go out via [`publish.yml`](.github/workflows/publish.yml) through OIDC when a `v*` tag
+> is pushed — see [PUBLISHING.md](PUBLISHING.md). `0.1.0` declares no `engines.dsh`, so it still loads on DSH 0.3,
+> but without the 0.3 adaptations added in 0.2.0.
 
 > Requirements: a profile that ships the experimental Auto review integration
 > (`@deepseek-ai/dsh-experimental-auto-review`) and a Session whose permission mode is
@@ -190,6 +194,12 @@ The denial reasons can only come from tool outcomes the reviewer normally drops,
 verbatim in its decisions — direct evidence that the answers do reach the review request on DSH 0.3,
 while A's authorization is not extended to another target.
 
+**DSH 0.3.0-rc.2 (compatibility checked on 2026-12-14; A/B/C not re-run)**: against the
+[official release notes](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2), the upgrade
+guide, and the rc.1 → rc.2 source diff, rc.2 only changes Computer Use, legacy `agents`-config startup handling,
+and Session-panel expansion. The review request, `llm/stream`, `sessions`, `ask_user_question`, and Session event
+shapes this bundle relies on are unchanged, so no runtime code change was needed.
+
 ### 📁 Layout
 
 ```
@@ -224,10 +234,10 @@ dsh-auto-review-ask-user-context/
 Release flow (the version lives only in `package.json`):
 
 ```bash
-# 1) bump "version" in package.json, add the CHANGELOG entry, and confirm engines.dsh matches the verified DSH version
+# 1) bump "version" in package.json, add the CHANGELOG entry, and confirm the engines.dsh lower bound matches the checked DSH baseline (currently >=0.3.0-rc.1)
 # 2) commit, tag, push — CI runs the tests, release.yml creates the Release, publish.yml publishes to npm via OIDC
-git commit -am "chore(release): v0.2.1"
-git tag v0.2.1
+git commit -am "chore(release): v0.2.2"
+git tag v0.2.2
 git push origin main --tags
 ```
 
@@ -309,6 +319,7 @@ pull request with one YAML file in that repository.
 - [ ] Extract a timed-mode late answer (`user-question-reply`) into a `user-instruction` item
 - [ ] Cover the approval-prompt channel as well
 - [x] Re-run the live A/B/C verification on DSH 0.3.0-rc.1 (passed 2026-12-14)
+- [x] Check DSH 0.3.0-rc.2 compatibility (2026-12-14; relevant source unchanged, no runtime code change needed)
 - [ ] Add a 640×300 feature image so the Plugins page can use `meta.detail` again
 - [x] Publish to npm (0.1.0 → 0.2.1; OIDC auto-publishing from 0.2.1) and get the `market/` entry listed
 - [ ] Optional debug switch that prints the reviewer context snapshot

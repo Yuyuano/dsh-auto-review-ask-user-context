@@ -1,6 +1,31 @@
 # 更新日志
 
-`dsh-auto-review-ask-user-context` 的版本变更记录。版本号与 `package.json` 的 `version` 保持同一序列；发版时同步更新两个 README 的徽章与首行、本文件的条目，并推送同名 `v*` 标签。`engines.dsh` 记录的是实际核对过的 DSH 版本范围，DSH 升级后必须先按新版本核对评审请求结构再更新它。
+`dsh-auto-review-ask-user-context` 的版本变更记录。版本号与 `package.json` 的 `version` 保持同一序列；发版时同步更新两个 README 的徽章与首行、本文件的条目，并推送同名 `v*` 标签。`engines.dsh` 的下限记录实际核对过的 DSH 版本；当前按维护要求只设下限 `>=0.3.0-rc.1`、不设上界，后续版本会直接加载，DSH 升级后仍应先核对评审请求结构。
+
+## v0.2.2（2026-12-14）
+
+> DSH 0.3.0-rc.2 兼容性版本：运行逻辑与 0.2.1 完全相同（`index.js` / `answers.js` 未改动）；已核对 rc.2 的发布说明、升级指南与相关源码，并按维护要求把 `engines.dsh` 放宽为只设下限 `>=0.3.0-rc.1`。
+
+### 适配 DSH 0.3.0-rc.2
+
+- **版本门禁放宽为 `engines.dsh: >=0.3.0-rc.1`**：由 `^0.3.0-rc.1` 改为只设下限，接受 `0.3.0-rc.1`、`0.3.0-rc.2` 及其后的所有 DSH 版本（包括尚未逐一核对过的 `0.4.0` 等未来版本），不再设上界。`engines.node` 保持 `^24.22.3 || >=26.13.1`。
+- **核对官方发布说明与升级指南**：v0.3.0-rc.2 的[官方 Release](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2)只包含 Computer Use 内置插件配置、npm 版 CUA 辅助程序签名、旧 `agents` 配置启动修复、会话面板展开修复与 `cua-mcp` 模板；本机 rc.2 自带升级指南中，rc.1 → rc.2 的条目只有 Computer Use 内置化（`cua-bundle-retired`），rc.2 之后的条目只涉及旧 CUA 构建产物清理（`cua-native-cleanup`），均不涉及本插件的接入面。
+- **逐项比较 rc.1 → rc.2 相关源码**：`dsh-experimental-auto-review`、`dsh-llm`、`dsh-session`、`dsh-session-store`、`dsh-tool-ask-user`、`dsh-user-questions`、`dsh-tool-registry-ptc`、`dsh-plugin-manager` 与 `plugin-compatibility` 的关键源码逐字节一致；`dsh-tools/src/contracts.ts` 只有一处文档链接改动，`agent-loop` 的变更只处理旧 `agents` 配置文件。评审请求仍为 `purpose: 'auto-review'` + `sessionId`，Session 事件与 `readEvents()` 结构未变，因此**无需改动运行代码**。
+
+### 文档 / 版本号
+
+- 版本号更新为 `0.2.2`；两个 README 的 Version / DSH 徽章、首行、兼容性表与边界说明同步，并新增 rc.2 兼容性核对记录与 roadmap 项。
+- 两个 README 的徽章区新增 dsh.so 风险徽章，链接到该插件在 dsh.so 的条目。
+- `scripts/validate.mjs` 的 `engines.dsh` 校验支持 `>=` 范围（此前只接受 `^` 或精确版本），避免放宽后的声明被包自检误拒。
+- `AGENTS.md`、`PUBLISHING.md` 与 `docs/agent-guides/releasing.md` 同步“只设下限、不设上界”的版本门禁说明。
+- npm 安装说明标注仓库当前 `0.2.2` 尚未发布、推送 `v*` 标签后由 OIDC 发布。
+
+### 测试
+
+- `npm test`：25 项全绿（运行代码未改，沿用原有覆盖）。
+- `npm run check`：13 项全绿。
+- 用 DSH 0.3.0-rc.2 自带的 `semver` 与该版本 `evaluatePluginCompatibility()` 核对新清单：`>=0.3.0-rc.1` 对当前运行时的 `0.3.0-rc.2` 判定为兼容。
+- `npm run pack:dry`：随包文件与 `package.json.files` 一致；未增删发布文件。
 
 ## v0.2.1（2026-12-14）
 

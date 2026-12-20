@@ -59,7 +59,7 @@ PR 描述建议一句话说明「补的是 Auto review 评审上下文，属于 
 | 发布后验证 | ✅ 官方源 `dist-tags.latest`、`dist.tarball` 可下载、tarball 文件与本地 `shasum` 一致；✅ 淘宝镜像已同步；✅ `0.2.1` 起由 `publish.yml` 自动发布并生成 provenance |
 | 下一个版本 | 自动：改 `version` + CHANGELOG（新增 / 修复 / 优化 / 测试分节，会作为 Release Notes）→ 提交 → 推 `v*` 标签 → `release.yml` 建 Release、`publish.yml` 发布 npm（重复版本自动跳过） |
 
-> 发布前确认 `engines.dsh` 写的是实际核对过的 DSH 范围（当前 `^0.3.0-rc.1`），并保证 `package.json`、两个 README 的版本说明与 `CHANGELOG.md` 一致——`npm run check` 会校验这些。
+> 发布前确认 `engines.dsh` 的下限写的是实际核对过的 DSH 版本（当前 `>=0.3.0-rc.1`，不设上界），并保证 `package.json`、两个 README 的版本说明与 `CHANGELOG.md` 一致——`npm run check` 会校验这些。
 
 ### 自动发布：GitHub Actions + npm Trusted Publishing（OIDC，当前方式）
 
