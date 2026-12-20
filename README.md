@@ -3,7 +3,7 @@
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A524.22.3-brightgreen)
 ![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.1-4f46e5)
-![Version](https://img.shields.io/badge/version-0.2.2-green.svg)
+![Version](https://img.shields.io/badge/version-0.2.3-green.svg)
 ![npm](https://img.shields.io/npm/v/dsh-auto-review-ask-user-context)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
@@ -12,7 +12,7 @@
 [![Publish](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml)
 [![dsh.so risk](https://cdn.dsh.so/badge/dsh-auto-review-ask-user-context-yuyuano.svg)](https://www.dsh.so/artifact/dsh-auto-review-ask-user-context-yuyuano/?ref=badge)
 
-**v0.2.2** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [English](README.en.md)
+**v0.2.3** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [English](README.en.md)
 
 ---
 
@@ -59,13 +59,14 @@ DSH 在激活 bundle 时会用 `package.json` 的 **`engines.dsh`** 校验正在
 
 | 插件版本 | DSH 版本 | 说明 |
 |---------|----------|------|
-| **`0.2.2`（当前）** | **`^0.3.0-rc.1`** | 新增审批弹窗通道、设置页开关、调试快照、增量缓存与重复调用配对修复；已对照 **DSH 0.3.0-rc.4** 源码并真机复跑 A/B/C |
+| **`0.2.3`（当前）** | **`^0.3.0-rc.1`** | 修复 0.2.2 设置页加载失败：补齐 profile / app.asar 的宿主 schemastery 解析回退，并为两个开关字段声明 `.volatile()`；授权逻辑与 0.2.2 相同 |
+| `0.2.2` | `^0.3.0-rc.1` | 新增审批弹窗通道、设置页开关、调试快照、增量缓存与重复调用配对修复；已对照 **DSH 0.3.0-rc.4** 源码并真机复跑 A/B/C。设置页在正常启动/重启后的 DSH 中可能停在“正在读取设置…”（0.2.3 修复） |
 | `0.2.1` | `^0.3.0-rc.1` | 运行逻辑与 0.2.0 相同（`index.js` / `answers.js` 未改）；发布链路改为 OIDC 自动发布，并记录 0.3 真机验证 |
 | `0.2.0` | `^0.3.0-rc.1` | 按 **DSH 0.3.0-rc.1** 的评审请求与 Session API 核对：改用 0.3 的异步 `readEvents()`（保留 `snapshotEvents()` 回退），忽略 timed 提问超时返回的 pending 结果 |
 | `0.1.0`（npm 已发布） | 未声明（任意版本都会加载） | 首个版本，按 DSH 0.2.x 编写并真机验证；仍用同步 `snapshotEvents()`，未过滤 timed 的 pending 结果 |
 
 - **`^0.3.0-rc.1` 的边界**：接受 `0.3.0-rc.1`、`0.3.0` 正式版与 `0.3.x` 补丁版，**不会**在未验证的
-  `0.4.0` 等更高大版本上加载。0.2.2 已对照 rc.1 → rc.4 的发布说明与相关源码：`auto-review`、`llm`、`session`、
+  `0.4.0` 等更高大版本上加载。0.2.2 起已对照 rc.1 → rc.4 的发布说明与相关源码：`auto-review`、`llm`、`session`、
   `tool-ask-user`、`tool-registry-ptc`、`plugin-compatibility` 等依赖面没有函数级改动；唯一相关变化是
   `user-questions` 新增阻塞提问的 Host 超时（以 `ASK_TIMED_OUT` 错误结果结束，本插件按 `isError` 跳过）。
   已在 rc.4 上复跑真机 A/B/C（见下）。若未来 DSH 改变评审请求或 Session 接口，插件会按 fail-open 退化为未修补请求，
@@ -102,7 +103,7 @@ dsh plugin --profile desktop add ./dsh-auto-review-ask-user-context
 # 预构建安装，免 allowBuilds 构建授权
 dsh plugin --profile desktop add dsh-auto-review-ask-user-context
 
-# 先确认 npm 上的版本（仓库当前为 0.2.2；npm 上最新版本以这里为准）
+# 先确认 npm 上的版本（仓库当前为 0.2.3；npm 上最新版本以这里为准）
 npm view dsh-auto-review-ask-user-context version
 ```
 
@@ -148,7 +149,7 @@ npm view dsh-auto-review-ask-user-context version
 
 ```bash
 node test/answers.test.mjs   # 纯逻辑：回答 / 审批 / 槽位配对 / 插入（22 项）
-node test/plugin.test.mjs    # 装配：apply() + 通道开关 + llm/stream 瀑布（24 项）
+node test/plugin.test.mjs    # 装配：apply() + 通道开关 + llm/stream 瀑布（25 项）
 
 # 等价写法
 npm test
@@ -225,6 +226,7 @@ B、C 的拒绝理由只能来自 Auto review 默认丢弃的答题结果，说�
 校验曾被审查模型误判为删除而拒绝，随后只读日志读取正常——这是审查模型的保守误判，不是注入失败。
 设置页也已用 `cordis_inspect` 确认：`settings.section` 的 `auto-review-ask-user-context` 条目为 active
 （order 60），宿主 `Config` 为该行返回 `status: schema`，`answers` / `approvals` 默认值均为 `true`。
+0.2.3 修复后，用户在实际 DSH 设置页确认两个开关已正常加载（2026-12-20）。
 
 ### 📁 项目结构
 
@@ -245,7 +247,7 @@ dsh-auto-review-ask-user-context/
 │   └── agent-guides/            # 开发、发版、真机验证细则（由 AGENTS.md 路由）
 ├── test/
 │   ├── answers.test.mjs         # 纯逻辑 22 项
-│   └── plugin.test.mjs          # 装配 24 项
+│   └── plugin.test.mjs          # 装配 25 项
 ├── scripts/
 │   └── validate.mjs             # 包自检（清单 / patch / locale / 版本号 / 导入白名单 / 脱敏）
 ├── .github/
@@ -266,7 +268,7 @@ dsh-auto-review-ask-user-context/
 
 | 工作流 | 触发 | 内容 |
 |--------|------|------|
-| [`ci.yml`](.github/workflows/ci.yml) | 推送到 `main`、任意 PR、手动 | `node --check` 语法闸门 → `scripts/validate.mjs` 包自检 → `npm pack --dry-run` 文件清单核对 → Ubuntu / Windows / macOS × Node 24/26 矩阵跑 46 项测试；`main` 上有新提交时额外产出 `.tgz` 供下载核对 |
+| [`ci.yml`](.github/workflows/ci.yml) | 推送到 `main`、任意 PR、手动 | `node --check` 语法闸门 → `scripts/validate.mjs` 包自检 → `npm pack --dry-run` 文件清单核对 → Ubuntu / Windows / macOS × Node 24/26 矩阵跑 47 项测试；`main` 上有新提交时额外产出 `.tgz` 供下载核对 |
 | [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签、手动（可选创建 Release） | 测试闸门（不过不发版）→ 版本号一致性检查 → 从 CHANGELOG 提取该版本小节 → `npm pack` 生成 bundle 包 → 上传 Actions 产物 → 创建 / 更新 GitHub Release（正文即 CHANGELOG 小节） |
 | [`publish.yml`](.github/workflows/publish.yml) | 推送 `v*` 标签、手动发布 Release、手动 | 测试闸门 → 版本 / 标签一致性检查 → 版本已存在则跳过 → 用 npm Trusted Publishing（OIDC，`id-token: write`）执行 `npm publish --provenance`；不需要 `NPM_TOKEN` 或 2FA |
 
@@ -275,8 +277,8 @@ dsh-auto-review-ask-user-context/
 ```bash
 # 1) 改 package.json 的 version，并在 CHANGELOG.md 记录本次变更；确认 engines.dsh 与已核对版本一致（当前 ^0.3.0-rc.1）
 # 2) 提交后打标签推送：CI 跑测试，release.yml 创建 GitHub Release，publish.yml 通过 OIDC 自动发 npm
-git commit -am "chore(release): v0.2.2"
-git tag v0.2.2
+git commit -am "chore(release): v0.2.3"
+git tag v0.2.3
 git push origin main --tags
 ```
 
@@ -376,7 +378,7 @@ git push origin main --tags
 欢迎提交 Issue 与 Pull Request。提交前请运行：
 
 ```bash
-npm test        # 46 项测试
+npm test        # 47 项测试
 npm run check   # 包自检（CI 同款）
 ```
 

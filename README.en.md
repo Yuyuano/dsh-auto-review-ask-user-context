@@ -3,7 +3,7 @@
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A524.22.3-brightgreen)
 ![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.1-4f46e5)
-![Version](https://img.shields.io/badge/version-0.2.2-green.svg)
+![Version](https://img.shields.io/badge/version-0.2.3-green.svg)
 ![npm](https://img.shields.io/npm/v/dsh-auto-review-ask-user-context)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
@@ -12,7 +12,7 @@
 [![Publish](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml)
 [![dsh.so risk](https://cdn.dsh.so/badge/dsh-auto-review-ask-user-context-yuyuano.svg)](https://www.dsh.so/artifact/dsh-auto-review-ask-user-context-yuyuano/?ref=badge)
 
-**v0.2.2** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [中文](README.md)
+**v0.2.3** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [中文](README.md)
 
 ---
 
@@ -65,13 +65,14 @@ bundle instead of loading it and failing later. This repository declares:
 
 | Plugin version | DSH version | Notes |
 |---------|----------|------|
-| **`0.2.2` (current)** | **`^0.3.0-rc.1`** | Adds approval-prompt grants, the Settings-page channel switches, the debug snapshot, incremental caching and slot-based pairing; checked against **DSH 0.3.0-rc.4** source and live A/B/C |
+| **`0.2.3` (current)** | **`^0.3.0-rc.1`** | Fixes the 0.2.2 Settings page loading failure: adds profile / app.asar resolution fallbacks for the Host's schemastery and marks the two switch fields `.volatile()`; grant logic is the same as 0.2.2 |
+| `0.2.2` | `^0.3.0-rc.1` | Adds approval-prompt grants, the Settings-page channel switches, the debug snapshot, incremental caching and slot-based pairing; checked against **DSH 0.3.0-rc.4** source and live A/B/C. Its Settings page could stay on "Loading settings…" after a normal DSH start/restart (fixed in 0.2.3) |
 | `0.2.1` | `^0.3.0-rc.1` | Same runtime logic as 0.2.0 (`index.js` / `answers.js` unchanged); the release path now uses OIDC auto-publishing and records the DSH 0.3 live verification |
 | `0.2.0` | `^0.3.0-rc.1` | Checked against the **DSH 0.3.0-rc.1** review request and Session APIs: reads through the 0.3 asynchronous `readEvents()` (with a `snapshotEvents()` fallback) and ignores the pending result a timed question returns on timeout |
 | `0.1.0` (published on npm) | undeclared (loads on any version) | First release, written for and live-verified on DSH 0.2.x; still uses the synchronous `snapshotEvents()` and does not filter timed pending results |
 
 - **What `^0.3.0-rc.1` accepts**: `0.3.0-rc.1`, the stable `0.3.0`, and `0.3.x` patch releases — but **not**
-  an unverified `0.4.0` or later major versions. 0.2.2 checked the
+  an unverified `0.4.0` or later major versions. 0.2.2 and later checked the
   rc.1 → rc.4 release notes and relevant source: `auto-review`, `llm`, `session`, `tool-ask-user`,
   `tool-registry-ptc` and `plugin-compatibility` have no functional changes; the only relevant change is
   `user-questions` adding the Host blocking-question timeout (an `ASK_TIMED_OUT` error outcome skipped
@@ -113,7 +114,7 @@ A local directory install is linked, so keep the directory in place. The row id 
 # Prebuilt install from the registry: no allowBuilds approval step
 dsh plugin --profile desktop add dsh-auto-review-ask-user-context
 
-# Check which version npm actually has (the repository is at 0.2.2)
+# Check which version npm actually has (the repository is at 0.2.3)
 npm view dsh-auto-review-ask-user-context version
 ```
 
@@ -161,7 +162,7 @@ Zero dependencies, plain Node:
 
 ```bash
 node test/answers.test.mjs   # pure logic: answers / approvals / slots / splice (22 cases)
-node test/plugin.test.mjs    # wiring: apply() + channel switches + the llm/stream waterfall (24 cases)
+node test/plugin.test.mjs    # wiring: apply() + channel switches + the llm/stream waterfall (25 cases)
 
 npm test                     # both of the above
 npm run check                # package self-check (same as CI)
@@ -253,6 +254,8 @@ a conservative reviewer mistake, not an injection failure.
 `cordis_inspect` also confirmed the Settings page: the `auto-review-ask-user-context` occupant of
 `settings.section` is active (order 60), the Host projects its Config as `status: schema`, and
 `answers` / `approvals` both default to `true`.
+After the 0.2.3 fix, the user confirmed in the real DSH Settings page that both switches load correctly
+(2026-12-20).
 
 ### 📁 Layout
 
@@ -269,7 +272,7 @@ dsh-auto-review-ask-user-context/
 │   ├── DETAIL.md / DETAIL.zh.md # single-image detail documents (English / Chinese)
 │   ├── preview.svg              # 640×300 feature image
 │   └── agent-guides/            # development, release and live-verification guides routed from AGENTS.md
-├── test/{answers,plugin}.test.mjs # pure logic (22) + wiring (24)
+├── test/{answers,plugin}.test.mjs # pure logic (22) + wiring (25)
 ├── scripts/validate.mjs         # package self-check
 ├── .github/workflows/{ci,release,publish}.yml, .github/dependabot.yml
 ├── README.md / README.en.md     # Chinese (primary) / English
@@ -285,7 +288,7 @@ dsh-auto-review-ask-user-context/
 
 | Workflow | Trigger | Contents |
 |------|------|------|
-| [`ci.yml`](.github/workflows/ci.yml) | push to `main`, any PR, manual | `node --check` syntax gate → `scripts/validate.mjs` self-check → `npm pack --dry-run` file-list check → 46 tests on Ubuntu / Windows / macOS × Node 24/26; `main` pushes also produce the `.tgz` artifact |
+| [`ci.yml`](.github/workflows/ci.yml) | push to `main`, any PR, manual | `node --check` syntax gate → `scripts/validate.mjs` self-check → `npm pack --dry-run` file-list check → 47 tests on Ubuntu / Windows / macOS × Node 24/26; `main` pushes also produce the `.tgz` artifact |
 | [`release.yml`](.github/workflows/release.yml) | `v*` tag, manual (optional release) | test gate (no release on failure) → version/tag consistency check → extract the version section from CHANGELOG → `npm pack` → Actions artifact → create or update the GitHub Release (body = that CHANGELOG section) |
 | [`publish.yml`](.github/workflows/publish.yml) | `v*` tag, manually published Release, manual | test gate → version/tag consistency check → skip when the version already exists → `npm publish --provenance` through npm Trusted Publishing (OIDC, `id-token: write`); no `NPM_TOKEN` or 2FA needed |
 
@@ -294,8 +297,8 @@ Release flow (the version lives only in `package.json`):
 ```bash
 # 1) bump "version" in package.json, add the CHANGELOG entry, and confirm engines.dsh matches the checked DSH range (currently ^0.3.0-rc.1)
 # 2) commit, tag, push — CI runs the tests, release.yml creates the Release, publish.yml publishes to npm via OIDC
-git commit -am "chore(release): v0.2.2"
-git tag v0.2.2
+git commit -am "chore(release): v0.2.3"
+git tag v0.2.3
 git push origin main --tags
 ```
 
@@ -418,7 +421,7 @@ code.
 Issues and pull requests are welcome. Before submitting:
 
 ```bash
-npm test        # 46 checks
+npm test        # 47 checks
 npm run check   # the same package self-check CI runs
 ```
 

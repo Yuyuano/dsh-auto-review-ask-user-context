@@ -60,16 +60,39 @@ async function loadSchemastery() {
   } catch {
     // Fall through to the installation path.
   }
-  try {
-    const install = process.env.DSH_INSTALL_DIR
-    if (install !== undefined && install !== '') {
-      const base = install.endsWith('/') || install.endsWith('\\') ? install : `${install}/`
-      const entry = new URL('../schemastery/lib/index.mjs', pathToFileURL(base))
-      const { default: schema } = await import(entry.href)
-      if (schema !== undefined) return schema
+  const candidates = []
+  const add = (base, relative) => {
+    try {
+      const dir = base.endsWith('/') || base.endsWith('\\') ? base : `${base}/`
+      candidates.push(new URL(relative, pathToFileURL(dir)).href)
+    } catch {
+      // Ignore unusable Host hints and try the next one.
     }
-  } catch {
-    // A source checkout test may have neither Host package layout.
+  }
+  if (process.env.DSH_PROFILE_DIR) {
+    add(process.env.DSH_PROFILE_DIR, 'node_modules/@deepseek-ai/schemastery/lib/index.mjs')
+  }
+  if (process.env.DSH_INSTALL_DIR) {
+    add(process.env.DSH_INSTALL_DIR, '../schemastery/lib/index.mjs')
+  }
+  if (process.resourcesPath) {
+    add(process.resourcesPath, 'app.asar/dsh/node_modules/@deepseek-ai/schemastery/lib/index.mjs')
+  }
+  if (process.execPath) {
+    try {
+      const dir = new URL('./', pathToFileURL(process.execPath))
+      candidates.push(new URL('resources/app.asar/dsh/node_modules/@deepseek-ai/schemastery/lib/index.mjs', dir).href)
+    } catch {
+      // Ignore an execPath that cannot be expressed as a file URL.
+    }
+  }
+  for (const entry of candidates) {
+    try {
+      const { default: schema } = await import(entry)
+      if (schema !== undefined) return schema
+    } catch {
+      // A candidate layout may not exist on this installation.
+    }
   }
   return undefined
 }
@@ -87,8 +110,8 @@ export const Config = z === undefined
   : z.object({
       purpose: z.string().default(DEFAULT_PURPOSE).description('The purpose marker of Auto review requests.'),
       toolNames: z.array(z.string()).default([...DEFAULT_TOOL_NAMES]).description('Tools whose recorded outcome is a user answer.'),
-      answers: z.boolean().default(true).description('Add ask_user_question answers to the Auto review context.'),
-      approvals: z.boolean().default(true).description('Add one-time approval-prompt grants to the Auto review context.'),
+  answers: z.boolean().default(true).description('Add ask_user_question answers to the Auto review context.').volatile(),
+  approvals: z.boolean().default(true).description('Add one-time approval-prompt grants to the Auto review context.').volatile(),
       debug: z.boolean().default(false).description('Log the final reviewer context snapshot. Contains the full conversation text.'),
     })
 
@@ -210,14 +233,14 @@ function candidate(ctx, options, purpose, rewritten) {
  * @returns the re-dispatchable options, or `undefined` when no grant applies.
  */
 async function rewrite(options, selected, toolNames, channels, rewritten, ledger) {
-  if (!channels.answers && !channels.approvals) return undefined
+  if (!channels.answers() && !channels.approvals()) return undefined
   const state = await ledger(selected.session)
   let messages = options.messages
-  if (channels.answers) {
+  if (channels.answers()) {
     const withAnswers = injectAnswers(messages, state.answers, toolNames)
     if (withAnswers !== undefined) messages = withAnswers
   }
-  if (channels.approvals) {
+  if (channels.approvals()) {
     const withApprovals = injectApprovals(messages, state.approvals)
     if (withApprovals !== undefined) messages = withApprovals
   }
@@ -269,9 +292,12 @@ export function apply(ctx, config = {}) {
     ? config.toolNames.filter(name => typeof name === 'string' && name !== '')
     : []
   const toolNames = configured.length > 0 ? configured : [...DEFAULT_TOOL_NAMES]
+  const enabled = (value) => (value !== null && typeof value === 'object' && typeof value.get === 'function'
+    ? value.get() !== false
+    : value !== false)
   const channels = {
-    answers: config?.answers !== false,
-    approvals: config?.approvals !== false,
+    answers: () => enabled(config?.answers),
+    approvals: () => enabled(config?.approvals),
   }
   const debug = config?.debug === true
   const rewritten = new WeakSet()

@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useCallback, useState, useSyncExternalStore } = React
+    const { useCallback, useEffect, useState, useSyncExternalStore } = React
 
     const NS = 'autoReviewAskUserContext'
     const SECTION_ID = 'auto-review-ask-user-context'
@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
         approvalsLabel: '审批弹窗的「允许一次」',
         approvalsDescription: '把用户在审批弹窗点过「允许一次」的调用补进评审批次。该批准只覆盖当次调用。',
         loading: '正在读取设置…',
-        unavailable: '当前 profile 未提供这项设置。',
+        unavailable: '当前 profile 未提供这项设置；插件仍按默认值（两个通道都开启）运行。',
         readOnly: '当前 profile 不允许修改插件设置。',
         saveFailed: '保存失败，请重试。',
       },
@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
         approvalsLabel: 'One-time approval grants',
         approvalsDescription: 'Add a call the user approved with "Allow once" in the approval prompt. The approval covers only that exact call.',
         loading: 'Loading settings…',
-        unavailable: 'These settings are not served by this profile.',
+        unavailable: 'These settings are not served by this profile; the plugin still runs with both channels on by default.',
         readOnly: 'This profile does not allow changing plugin settings.',
         saveFailed: 'Could not save the setting. Please try again.',
       },
@@ -98,6 +98,11 @@ window.__ModuleLoader__.load({
           form = undefined
           update()
         },
+        markUnavailable() {
+          if (form !== undefined || snapshot.status !== 'loading') return
+          snapshot = { status: 'unavailable', value: undefined, writable: false }
+          notify()
+        },
         async set(field, value) {
           return form === undefined ? false : form.set(field, value)
         },
@@ -111,6 +116,11 @@ window.__ModuleLoader__.load({
       const localeSnapshot = useSyncExternalStore(store.localeSubscribe, store.localeSnapshot)
       void localeSnapshot
       void close
+      useEffect(() => {
+        if (snapshot.status !== 'loading') return
+        const timer = setTimeout(() => store.markUnavailable(), 5000)
+        return () => clearTimeout(timer)
+      }, [snapshot.status])
       const value = snapshot.value !== null && typeof snapshot.value === 'object' ? snapshot.value : {}
       const ready = snapshot.status === 'ready'
       const writable = ready && snapshot.writable === true

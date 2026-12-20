@@ -69,7 +69,7 @@ PR 描述建议一句话说明「补的是 Auto review 评审上下文，属于 
 - 在 GitHub 页面手动发布 Release（`release.yml` 用 `GITHUB_TOKEN` 创建的 Release 不会触发新工作流，自动发布靠标签触发）；
 - Actions 页面手动运行 `Publish`（补发 / 修复）。
 
-工作流先跑语法闸门、`scripts/validate.mjs` 与 46 项测试，再校验标签与 `package.json` 版本一致；目标版本已存在于 npm 时直接跳过。发布命令是 `npm publish --provenance --access public`，npm CLI 会自动检测 GitHub Actions 的 OIDC 环境并用短期凭证完成认证——**不需要 `NPM_TOKEN`，也不需要交互式 2FA**，同时自动生成 provenance 来源证明。
+工作流先跑语法闸门、`scripts/validate.mjs` 与 47 项测试，再校验标签与 `package.json` 版本一致；目标版本已存在于 npm 时直接跳过。发布命令是 `npm publish --provenance --access public`，npm CLI 会自动检测 GitHub Actions 的 OIDC 环境并用短期凭证完成认证——**不需要 `NPM_TOKEN`，也不需要交互式 2FA**，同时自动生成 provenance 来源证明。
 
 **一次性配置（在 npmjs.com 上，不在仓库里）**：包的 **Settings → Trusted publishing** → GitHub Actions，填：
 

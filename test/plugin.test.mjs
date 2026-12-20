@@ -376,6 +376,21 @@ await check('does not read the Session when both channels are off', async () => 
   assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
 })
 
+await check('reads the volatile channel switches on each request', async () => {
+  let answersOn = false
+  const config = {
+    answers: { get: () => answersOn },
+    approvals: { get: () => true },
+  }
+  const { ctx, state } = harness()
+  apply(ctx, config)
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.adapterCalls[0].messages, REVIEW_MESSAGES)
+  answersOn = true
+  await drain(ctx.llm.stream(review(REVIEW_MESSAGES)))
+  assert.equal(state.adapterCalls[1].messages.length, REVIEW_MESSAGES.length + 1)
+})
+
 await check('reads only the newly appended Session range on later reviews', async () => {
   const events = EVENTS.map((event, seq) => ({ ...event, seq }))
   const { ctx, state } = harness({ events, seqAware: true })

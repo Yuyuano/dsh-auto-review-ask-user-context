@@ -2,6 +2,23 @@
 
 `dsh-auto-review-ask-user-context` 的版本变更记录。版本号与 `package.json` 的 `version` 保持同一序列；发版时同步更新两个 README 的徽章与首行、本文件的条目，并推送同名 `v*` 标签。`engines.dsh` 记录的是实际核对过的 DSH 版本范围（当前 `^0.3.0-rc.1`），DSH 升级后必须先按新版本核对评审请求结构再更新它。
 
+## v0.2.3（2026-12-20）
+
+> 设置页加载修复：修复正常启动/重启后的 DSH 中 `Config` 解析失败与设置命名空间不被提供的问题，两个通道开关现在可以正常读取和切换。
+
+### 修复
+
+- **设置页一直停在「正在读取设置…」**：0.2.2 的 `loadSchemastery()` 只尝试裸导入与 `DSH_INSTALL_DIR`；从桌面入口正常启动的 DSH 可能没有该变量，导致 `Config` 状态为 `absent`，`configForms` 不提供设置命名空间。现在按 `DSH_PROFILE_DIR` → `DSH_INSTALL_DIR` → Electron `process.resourcesPath` / 可执行文件旁的 `resources/app.asar` 依次解析宿主自带的 `@deepseek-ai/schemastery`，本地 link 与正常安装都能导出 `Config`。
+- **设置命名空间不被 Host 提供**：宿主 Settings 只会列出带 `.volatile()` 字段的插件表单；原先 `answers` / `approvals` 是普通字段，`volatileForm()` 返回空，所以即使 `Config` 已在也会得到 `unavailable`。现在两个字段声明为 `.volatile()`，`apply()` 每次评审都读取 `.get()`，修改后无需重载插件即可生效。
+- **不可用时不再无限加载**：设置页等待 5 秒仍读不到命名空间时显示明确提示，而不是一直转圈。
+
+### 测试
+
+- `npm test`：47 项全绿（纯逻辑 22 + 装配 25）；新增「每次请求读取 volatile 开关」测试。
+- `npm run check`：13 项全绿。
+- 在 DSH 0.3.0-rc.4 上重载插件后，`Config.listConfigs` 返回 `status: schema`，两个开关字段带 `x-cordis.volatile: true`；`settings.section` 的 `auto-review-ask-user-context` 条目 active（order 60）。
+- 修复后在 DSH 0.3.0-rc.4 的真实 Settings 页由用户确认可以正常加载并显示两个开关（2026-12-20）。
+
 ## v0.2.2（2026-12-20）
 
 > 授权补全版本：补上审批弹窗的一次性批准与设置页通道开关，修复重复调用错配，并增加调试快照与增量 Session 读取；已对照 DSH 0.3.0-rc.4，并在 rc.4 上真机复跑 A/B/C 通过。
