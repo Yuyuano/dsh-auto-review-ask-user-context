@@ -2,7 +2,7 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A524.22.3-brightgreen)
-![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-4f46e5)
+![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.1-4f46e5)
 ![Version](https://img.shields.io/badge/version-0.2.2-green.svg)
 ![npm](https://img.shields.io/npm/v/dsh-auto-review-ask-user-context)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
@@ -62,24 +62,25 @@ DSH checks a bundle's **`engines.dsh`** when activating it: a version outside th
 bundle instead of loading it and failing later. This repository declares:
 
 ```json
-{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": ">=0.3.0-rc.1" } }
+{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": "^0.3.0-rc.1" } }
 ```
 
 | Plugin version | DSH version | Notes |
 |---------|----------|------|
-| **`0.2.2` (current)** | **`>=0.3.0-rc.1`** | Adds timed late replies, approval-prompt grants, the debug snapshot, incremental caching and slot-based pairing; checked against **DSH 0.3.0-rc.4**; `engines.dsh` has a lower bound only |
+| **`0.2.2` (current)** | **`^0.3.0-rc.1`** | Adds timed late replies, approval-prompt grants, the debug snapshot, incremental caching and slot-based pairing; checked against **DSH 0.3.0-rc.4** |
 | `0.2.1` | `^0.3.0-rc.1` | Same runtime logic as 0.2.0 (`index.js` / `answers.js` unchanged); the release path now uses OIDC auto-publishing and records the DSH 0.3 live verification |
 | `0.2.0` | `^0.3.0-rc.1` | Checked against the **DSH 0.3.0-rc.1** review request and Session APIs: reads through the 0.3 asynchronous `readEvents()` (with a `snapshotEvents()` fallback) and ignores the pending result a timed question returns on timeout |
 | `0.1.0` (published on npm) | undeclared (loads on any version) | First release, written for and live-verified on DSH 0.2.x; still uses the synchronous `snapshotEvents()` and does not filter timed pending results |
 
-- **What `>=0.3.0-rc.1` accepts**: `0.3.0-rc.1` and every later release — there is **no upper bound**,
-  so future releases such as `0.4.0` load even before they are individually checked. 0.2.2 checked the
+- **What `^0.3.0-rc.1` accepts**: `0.3.0-rc.1`, the stable `0.3.0`, and `0.3.x` patch releases — but **not**
+  an unverified `0.4.0` or later major versions. 0.2.2 checked the
   rc.1 → rc.4 release notes and relevant source: `auto-review`, `llm`, `session`, `tool-ask-user`,
   `tool-registry-ptc` and `plugin-compatibility` have no functional changes; the only relevant change is
   `user-questions` adding the Host blocking-question timeout (an `ASK_TIMED_OUT` error outcome skipped
   by the `isError` check). A/B/C was not re-run on rc.4. If a future DSH release changes the review
   request or Session APIs, this bundle falls back to unpatched behavior (fail-open) rather than blocking
-  review; running the tests and a live check after a DSH upgrade is still recommended.
+  review; running the tests and a live check after a DSH upgrade is still recommended. Re-check the DSH source
+  and update `engines.dsh` before widening the supported range.
 - **Node.js**: DSH 0.3.0 requires Node **24.22.3+** (24.x line) or **26.13.1+** (26.x line); this
   package's `engines.node` matches that range. The limit comes from the host, not from this plugin's syntax.
 - **Auto review integration**: the profile must carry `@deepseek-ai/dsh-experimental-auto-review` and the
@@ -263,7 +264,7 @@ dsh-auto-review-ask-user-context/
 Release flow (the version lives only in `package.json`):
 
 ```bash
-# 1) bump "version" in package.json, add the CHANGELOG entry, and confirm the engines.dsh lower bound matches the checked DSH baseline (currently >=0.3.0-rc.1)
+# 1) bump "version" in package.json, add the CHANGELOG entry, and confirm engines.dsh matches the checked DSH range (currently ^0.3.0-rc.1)
 # 2) commit, tag, push — CI runs the tests, release.yml creates the Release, publish.yml publishes to npm via OIDC
 git commit -am "chore(release): v0.2.2"
 git tag v0.2.2

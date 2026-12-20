@@ -6,7 +6,7 @@
 
 - `version` 只在 `package.json`；标签必须与它一致（`v<version>`），否则 `release.yml` / `publish.yml` 会失败。
 - 每次发版同步更新：`package.json` 的 `version`、`CHANGELOG.md` 的 `## vX.Y.Z` 小节、两个 README 的 Version 徽章与首行 `**vX.Y.Z**`。
-- `engines.dsh` 的下限记录实际核对过的 DSH 版本（当前为 `>=0.3.0-rc.1`，按维护要求不设上界，未来版本会直接加载）；只有重新核对 DSH 源码后才更新，且与版本号在同一次改动里完成。
+- `engines.dsh` 记录实际核对过的 DSH 范围（当前 `^0.3.0-rc.1`，不包含 `0.4.0`）；只有重新核对 DSH 源码后才更新，且与版本号在同一次改动里完成。
 - `npm run check` 会校验版本号说明与清单一致。
 
 ## 发版流程

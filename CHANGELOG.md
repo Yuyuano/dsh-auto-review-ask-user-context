@@ -1,6 +1,6 @@
 # 更新日志
 
-`dsh-auto-review-ask-user-context` 的版本变更记录。版本号与 `package.json` 的 `version` 保持同一序列；发版时同步更新两个 README 的徽章与首行、本文件的条目，并推送同名 `v*` 标签。`engines.dsh` 的下限记录实际核对过的 DSH 版本；当前按维护要求只设下限 `>=0.3.0-rc.1`、不设上界，后续版本会直接加载，DSH 升级后仍应先核对评审请求结构。
+`dsh-auto-review-ask-user-context` 的版本变更记录。版本号与 `package.json` 的 `version` 保持同一序列；发版时同步更新两个 README 的徽章与首行、本文件的条目，并推送同名 `v*` 标签。`engines.dsh` 记录的是实际核对过的 DSH 版本范围（当前 `^0.3.0-rc.1`），DSH 升级后必须先按新版本核对评审请求结构再更新它。
 
 ## v0.2.2（2026-12-20）
 
@@ -22,7 +22,7 @@
 
 ### 兼容性
 
-- `engines.dsh` 保持 `>=0.3.0-rc.1`（只设下限、不设上界）；`engines.node` 保持 `^24.22.3 || >=26.13.1`。
+- `engines.dsh` 恢复为 `^0.3.0-rc.1`（覆盖 `0.3.x`，不包含 `0.4.0`）；`engines.node` 保持 `^24.22.3 || >=26.13.1`。
 - 此前已核对 rc.1 → rc.2 的[发布说明](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2)与相关源码；本次再核对 rc.3 / rc.4 的发布说明与 rc.2 → rc.4 源码树：`auto-review`、`llm`、`session`、`session-store`、`tool-ask-user`、`tool-registry-ptc`、`plugin-compatibility` 等依赖源码未变（只有包版本号与文档变化）。唯一相关改动是 `user-questions` 新增阻塞提问的 Host 超时（`ASK_TIMED_OUT` 错误结果，本插件继续按 `isError` 跳过）；rc.4 上 timed 迟到回答与审批事件形状仍如实现所用。未复跑 A/B/C 真机验证。
 - 继续支持没有 `readEvents()` 的宿主（回退同步 `snapshotEvents()`）；`llm/stream` 同步返回 AsyncIterable、`WeakSet` 防递归等不变量未变。
 
@@ -30,14 +30,14 @@
 
 - 版本号保持 `0.2.2`（发版日 2026-12-20）；两个 README 的兼容性表、原理图、测试数、配置表、安全模型与技术细节同步；路线图中迟到回答、审批弹窗、调试开关、功能图与 CI 矩阵标记完成，并新增 rc.4 真机复测的待办。
 - 两个 README 的徽章区新增 dsh.so 风险徽章，链接到该插件在 dsh.so 的条目。
-- `scripts/validate.mjs` 的 `engines.dsh` 校验支持 `>=` 范围；`AGENTS.md`、`PUBLISHING.md` 与 `docs/agent-guides/releasing.md` 同步“只设下限、不设上界”的版本门禁说明。
+- `scripts/validate.mjs` 的 `engines.dsh` 校验支持 `>=` 范围（向前兼容）；`AGENTS.md`、`PUBLISHING.md` 与 `docs/agent-guides/releasing.md` 同步 `^0.3.0-rc.1` 的版本范围说明。
 - npm 安装说明改为以 `npm view` 的输出为准，不再记录“某版本尚未发布”的瞬时状态。
 
 ### 测试
 
 - `npm test`：44 项全绿（纯逻辑 23 + 装配 21）。
 - `npm run check`：13 项全绿。
-- 用 DSH 0.3.0-rc.4 自带的 `semver` 与 `evaluatePluginCompatibility()` 核对清单：`>=0.3.0-rc.1` 对 `0.3.0-rc.4` 判定兼容。
+- 用 DSH 0.3.0-rc.4 自带的 `semver` 与 `evaluatePluginCompatibility()` 核对清单：`^0.3.0-rc.1` 对 `0.3.0-rc.4` 判定兼容。
 - `npm run pack:dry`：随包文件包含新增的 3 个 docs 文件，与 `package.json.files` / CI 清单一致。
 
 ## v0.2.1（2026-12-14）

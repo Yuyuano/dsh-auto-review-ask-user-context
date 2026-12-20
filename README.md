@@ -2,7 +2,7 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A524.22.3-brightgreen)
-![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-4f46e5)
+![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.1-4f46e5)
 ![Version](https://img.shields.io/badge/version-0.2.2-green.svg)
 ![npm](https://img.shields.io/npm/v/dsh-auto-review-ask-user-context)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
@@ -56,22 +56,22 @@ DSH 在激活 bundle 时会用 `package.json` 的 **`engines.dsh`** 校验正在
 而不是加载后再出错。本仓库当前声明：
 
 ```json
-{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": ">=0.3.0-rc.1" } }
+{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": "^0.3.0-rc.1" } }
 ```
 
 | 插件版本 | DSH 版本 | 说明 |
 |---------|----------|------|
-| **`0.2.2`（当前）** | **`>=0.3.0-rc.1`** | 新增 timed 迟到回答、审批弹窗、调试快照、增量缓存与重复调用配对修复；已对照 **DSH 0.3.0-rc.4** 的相关源码；`engines.dsh` 只设下限 |
+| **`0.2.2`（当前）** | **`^0.3.0-rc.1`** | 新增 timed 迟到回答、审批弹窗、调试快照、增量缓存与重复调用配对修复；已对照 **DSH 0.3.0-rc.4** 的相关源码 |
 | `0.2.1` | `^0.3.0-rc.1` | 运行逻辑与 0.2.0 相同（`index.js` / `answers.js` 未改）；发布链路改为 OIDC 自动发布，并记录 0.3 真机验证 |
 | `0.2.0` | `^0.3.0-rc.1` | 按 **DSH 0.3.0-rc.1** 的评审请求与 Session API 核对：改用 0.3 的异步 `readEvents()`（保留 `snapshotEvents()` 回退），忽略 timed 提问超时返回的 pending 结果 |
 | `0.1.0`（npm 已发布） | 未声明（任意版本都会加载） | 首个版本，按 DSH 0.2.x 编写并真机验证；仍用同步 `snapshotEvents()`，未过滤 timed 的 pending 结果 |
 
-- **`>=0.3.0-rc.1` 的边界**：接受 `0.3.0-rc.1` 及其后的所有版本，**不设上界**（也包括尚未逐一核对过的
-  `0.4.0` 等未来版本）。0.2.2 已对照 rc.1 → rc.4 的发布说明与相关源码：`auto-review`、`llm`、`session`、
+- **`^0.3.0-rc.1` 的边界**：接受 `0.3.0-rc.1`、`0.3.0` 正式版与 `0.3.x` 补丁版，**不会**在未验证的
+  `0.4.0` 等更高大版本上加载。0.2.2 已对照 rc.1 → rc.4 的发布说明与相关源码：`auto-review`、`llm`、`session`、
   `tool-ask-user`、`tool-registry-ptc`、`plugin-compatibility` 等依赖面没有函数级改动；唯一相关变化是
   `user-questions` 新增阻塞提问的 Host 超时（以 `ASK_TIMED_OUT` 错误结果结束，本插件按 `isError` 跳过）。
-  没有在 rc.4 上复跑真机 A/B/C。未来版本若改变评审请求或 Session 接口，插件会按 fail-open 退化为未修补请求，
-  而不是阻断评审；升级 DSH 后仍建议先跑测试并做真机核对。
+  没有在 rc.4 上复跑真机 A/B/C。若未来 DSH 改变评审请求或 Session 接口，插件会按 fail-open 退化为未修补请求，
+  而不是阻断评审；升级 DSH 后仍建议先跑测试并做真机核对，扩大支持范围前先重新核对源码并更新 `engines.dsh`。
 - **Node.js**：DSH 0.3.0 起要求 Node **24.22.3+**（24.x 线）或 **26.13.1+**（26.x 线）；本包 `engines.node` 与之一致。
   插件代码本身只用到更老的语法，Node 版本限制来自宿主。
 - **Auto review 集成**：profile 必须带 `@deepseek-ai/dsh-experimental-auto-review`，且会话权限模式切到 **Auto review**；否则插件不做任何事。
@@ -251,7 +251,7 @@ dsh-auto-review-ask-user-context/
 **发版流程**（版本号只改 `package.json` 的 `version`）：
 
 ```bash
-# 1) 改 package.json 的 version，并在 CHANGELOG.md 记录本次变更；确认 engines.dsh 的下限与已核对版本一致（当前 >=0.3.0-rc.1）
+# 1) 改 package.json 的 version，并在 CHANGELOG.md 记录本次变更；确认 engines.dsh 与已核对版本一致（当前 ^0.3.0-rc.1）
 # 2) 提交后打标签推送：CI 跑测试，release.yml 创建 GitHub Release，publish.yml 通过 OIDC 自动发 npm
 git commit -am "chore(release): v0.2.2"
 git tag v0.2.2
