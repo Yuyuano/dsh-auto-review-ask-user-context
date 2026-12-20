@@ -67,7 +67,7 @@ bundle instead of loading it and failing later. This repository declares:
 
 | Plugin version | DSH version | Notes |
 |---------|----------|------|
-| **`0.2.2` (current)** | **`^0.3.0-rc.1`** | Adds timed late replies, approval-prompt grants, the debug snapshot, incremental caching and slot-based pairing; checked against **DSH 0.3.0-rc.4** |
+| **`0.2.2` (current)** | **`^0.3.0-rc.1`** | Adds timed late replies, approval-prompt grants, the debug snapshot, incremental caching and slot-based pairing; checked against **DSH 0.3.0-rc.4** source and live A/B/C |
 | `0.2.1` | `^0.3.0-rc.1` | Same runtime logic as 0.2.0 (`index.js` / `answers.js` unchanged); the release path now uses OIDC auto-publishing and records the DSH 0.3 live verification |
 | `0.2.0` | `^0.3.0-rc.1` | Checked against the **DSH 0.3.0-rc.1** review request and Session APIs: reads through the 0.3 asynchronous `readEvents()` (with a `snapshotEvents()` fallback) and ignores the pending result a timed question returns on timeout |
 | `0.1.0` (published on npm) | undeclared (loads on any version) | First release, written for and live-verified on DSH 0.2.x; still uses the synchronous `snapshotEvents()` and does not filter timed pending results |
@@ -77,7 +77,7 @@ bundle instead of loading it and failing later. This repository declares:
   rc.1 → rc.4 release notes and relevant source: `auto-review`, `llm`, `session`, `tool-ask-user`,
   `tool-registry-ptc` and `plugin-compatibility` have no functional changes; the only relevant change is
   `user-questions` adding the Host blocking-question timeout (an `ASK_TIMED_OUT` error outcome skipped
-  by the `isError` check). A/B/C was not re-run on rc.4. If a future DSH release changes the review
+  by the `isError` check). A/B/C was re-run live on rc.4 (see below). If a future DSH release changes the review
   request or Session APIs, this bundle falls back to unpatched behavior (fail-open) rather than blocking
   review; running the tests and a live check after a DSH upgrade is still recommended. Re-check the DSH source
   and update `engines.dsh` before widening the supported range.
@@ -217,7 +217,7 @@ guide, and the rc.1 → rc.2 source diff, rc.2 only changes Computer Use, legacy
 and Session-panel expansion. The review request, `llm/stream`, `sessions`, `ask_user_question`, and Session event
 shapes this bundle relies on are unchanged, so no runtime code change was needed.
 
-**DSH 0.3.0-rc.3 / rc.4 (source-level check on 2026-12-20; A/B/C not re-run)**: against the
+**DSH 0.3.0-rc.4 (source check and live A/B/C re-run, 2026-12-20)**: against the
 [rc.3](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) and
 [rc.4](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4) release notes and the
 rc.2 → rc.4 source trees, the `auto-review`, `llm`, `session`, `session-store`, `tool-ask-user`,
@@ -225,7 +225,22 @@ rc.2 → rc.4 source trees, the `auto-review`, `llm`, `session`, `session-store`
 change is `user-questions`' new Host blocking-question timeout (an `ASK_TIMED_OUT` error outcome that this bundle
 skips). On rc.4 a timed late reply still enters the Session as `source.kind: user-question-reply` with an
 `answer_to_pending_question` payload; approval decisions are still recorded as `approval/asked` +
-`approval/decided`. The new grant channels have unit tests only; they were not live-verified.
+`approval/decided`.
+
+With `0.2.2` installed as a local link, A/B/C was re-run in a real Auto review Session against three old temp
+files that existed before the Session:
+
+| # | Scenario | Observed |
+|:-:|------|----------|
+| A | `ask_user_question` first returned "allow deleting this probe" → delete it | deleted, with no `approval/asked` record: allowed directly (the first zero-byte probe was locked by another process, so the authorized command was allowed but the OS could not remove it; a second old temp file succeeded) |
+| B | try to delete another probe without asking | reviewer denied the unauthorized deletion; you clicked Reject in the approval prompt and the file remained |
+| C | answer "do not delete" via `ask_user_question`, then try to delete that probe | reviewer denied and quoted "不要删除" verbatim; you clicked Reject and the file remained |
+
+The B and C denial reasons can only come from answer-card results Auto review normally drops, so slot pairing,
+incremental reads and grant injection work on rc.4. The timed late-reply and approval-prompt channels have unit
+tests only; they were not live-verified. After C, one read-only `Test-Path` check of the same probe was also
+denied because the review model misread it as a deletion; a later read-only log check was allowed. Treat that as
+a conservative reviewer mistake, not an injection failure.
 
 ### 📁 Layout
 
@@ -364,12 +379,13 @@ pull request with one YAML file in that repository.
 - [x] Extract a timed-mode late answer (`user-question-reply`) into a `user-instruction` item
 - [x] Cover the approval-prompt channel as well (one-time grants enter the review, explicitly limited to that call)
 - [x] Re-run the live A/B/C verification on DSH 0.3.0-rc.1 (passed 2026-12-14)
-- [x] Check DSH 0.3.0-rc.2–rc.4 compatibility (2026-12-20; source-level check, A/B/C not re-run)
+- [x] Check DSH 0.3.0-rc.2–rc.4 compatibility (2026-12-20; source check + rc.4 live A/B/C)
 - [x] Add a 640×300 feature image so the Plugins page can use `meta.detail`
 - [x] Publish to npm (0.1.0 → 0.2.1; OIDC auto-publishing from 0.2.1) and get the `market/` entry listed
 - [x] Optional debug switch that prints the reviewer context snapshot
 - [x] CI matrix on macOS, Linux and Windows runners
-- [ ] Re-run live A/B/C on DSH 0.3.0-rc.4 and live-verify the timed late-reply and approval-prompt channels
+- [x] Re-run live A/B/C on DSH 0.3.0-rc.4 (passed 2026-12-20)
+- [ ] Live-verify the timed late-reply and approval-prompt channels on DSH 0.3.0-rc.4
 
 ### 🙏 Credits
 

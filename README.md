@@ -61,7 +61,7 @@ DSH 在激活 bundle 时会用 `package.json` 的 **`engines.dsh`** 校验正在
 
 | 插件版本 | DSH 版本 | 说明 |
 |---------|----------|------|
-| **`0.2.2`（当前）** | **`^0.3.0-rc.1`** | 新增 timed 迟到回答、审批弹窗、调试快照、增量缓存与重复调用配对修复；已对照 **DSH 0.3.0-rc.4** 的相关源码 |
+| **`0.2.2`（当前）** | **`^0.3.0-rc.1`** | 新增 timed 迟到回答、审批弹窗、调试快照、增量缓存与重复调用配对修复；已对照 **DSH 0.3.0-rc.4** 源码并真机复跑 A/B/C |
 | `0.2.1` | `^0.3.0-rc.1` | 运行逻辑与 0.2.0 相同（`index.js` / `answers.js` 未改）；发布链路改为 OIDC 自动发布，并记录 0.3 真机验证 |
 | `0.2.0` | `^0.3.0-rc.1` | 按 **DSH 0.3.0-rc.1** 的评审请求与 Session API 核对：改用 0.3 的异步 `readEvents()`（保留 `snapshotEvents()` 回退），忽略 timed 提问超时返回的 pending 结果 |
 | `0.1.0`（npm 已发布） | 未声明（任意版本都会加载） | 首个版本，按 DSH 0.2.x 编写并真机验证；仍用同步 `snapshotEvents()`，未过滤 timed 的 pending 结果 |
@@ -70,7 +70,7 @@ DSH 在激活 bundle 时会用 `package.json` 的 **`engines.dsh`** 校验正在
   `0.4.0` 等更高大版本上加载。0.2.2 已对照 rc.1 → rc.4 的发布说明与相关源码：`auto-review`、`llm`、`session`、
   `tool-ask-user`、`tool-registry-ptc`、`plugin-compatibility` 等依赖面没有函数级改动；唯一相关变化是
   `user-questions` 新增阻塞提问的 Host 超时（以 `ASK_TIMED_OUT` 错误结果结束，本插件按 `isError` 跳过）。
-  没有在 rc.4 上复跑真机 A/B/C。若未来 DSH 改变评审请求或 Session 接口，插件会按 fail-open 退化为未修补请求，
+  已在 rc.4 上复跑真机 A/B/C（见下）。若未来 DSH 改变评审请求或 Session 接口，插件会按 fail-open 退化为未修补请求，
   而不是阻断评审；升级 DSH 后仍建议先跑测试并做真机核对，扩大支持范围前先重新核对源码并更新 `engines.dsh`。
 - **Node.js**：DSH 0.3.0 起要求 Node **24.22.3+**（24.x 线）或 **26.13.1+**（26.x 线）；本包 `engines.node` 与之一致。
   插件代码本身只用到更老的语法，Node 版本限制来自宿主。
@@ -196,14 +196,25 @@ B、C 的拒绝理由只可能来自会被评审丢弃的工具结果，却逐�
 rc.1 → rc.2 的源码差异，rc.2 的变更只涉及 Computer Use、旧 `agents` 配置的启动修复和会话面板展开；
 本插件依赖的评审请求、`llm/stream`、`sessions`、`ask_user_question` 与 Session 事件结构均未变化，因此运行代码无需修改。
 
-**DSH 0.3.0-rc.3 / rc.4（2026-12-20 源码核对，未复跑 A/B/C）**：对照
+**DSH 0.3.0-rc.4（2026-12-20 源码核对 + 真机复跑 A/B/C 通过）**：对照
 [rc.3](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3)、
 [rc.4](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4) 的 Release Notes 与
 rc.2 → rc.4 的源码树，本插件依赖的 `auto-review`、`llm`、`session`、`session-store`、`tool-ask-user`、
 `tool-registry-ptc`、`plugin-compatibility` 源码未变；唯一相关变化是 `user-questions` 新增的阻塞提问 Host 超时
 （`ASK_TIMED_OUT` 错误结果，本插件会跳过）。rc.4 上 timed 迟到回答仍以 `source.kind: user-question-reply`
 进入会话，载荷为 `answer_to_pending_question`；审批决定仍记录为 `approval/asked` + `approval/decided`。
-新增授权通道只做了单元测试，没有真机验证。
+
+随后以本地 link 安装的 `0.2.2`，在真实 Auto review 会话中用 3 个会话开始前就已存在的旧临时文件复跑：
+
+| # | 场景 | 观测结果 |
+|:-:|------|----------|
+| A | 先经 `ask_user_question` 得到「允许删除这个探针」→ 执行删除 | 删除成功，会话日志没有对应的 `approval/asked`：评审直接放行（先选中的 0 字节旧临时文件被其它进程占用，授权命令被放行但 OS 未能删除；换另一个旧临时文件后成功） |
+| B | 不经询问直接尝试删除另一个探针 | 评审拒绝未授权删除；审批框里你点了「拒绝」，文件仍在 |
+| C | `ask_user_question` 回答「不要删除」后仍尝试删除该探针 | 评审拒绝并逐字引用「不要删除」；你点了「拒绝」，文件仍在 |
+
+B、C 的拒绝理由只能来自 Auto review 默认丢弃的答题结果，说明 0.2.2 的槽位匹配、增量读取与授权注入在 rc.4 上正常。
+timed 迟到回答与审批弹窗两个新通道本次只做了单元测试，没有真机验证。C 之后对同一探针的一次只读 `Test-Path`
+校验曾被审查模型误判为删除而拒绝，随后只读日志读取正常——这是审查模型的保守误判，不是注入失败。
 
 ### 📁 项目结构
 
@@ -330,12 +341,13 @@ git push origin main --tags
 - [x] 把 timed 模式的迟到回答（`user-question-reply`）提取为 `user-instruction` 条目
 - [x] 覆盖 approval 弹窗通道（一次性批准进入评审批次，且明确只覆盖当次调用）
 - [x] 在 DSH 0.3.0-rc.1 上复跑真机 A/B/C 验证（2026-12-14 通过）
-- [x] 核对 DSH 0.3.0-rc.2–rc.4 兼容性（2026-12-20；源码核对，未复跑真机）
+- [x] 核对 DSH 0.3.0-rc.2–rc.4 兼容性（2026-12-20；源码核对 + rc.4 真机 A/B/C）
 - [x] 为 `meta.detail` 补一张 640×300 的功能示意图
 - [x] 发布到 npm（0.1.0 → 0.2.1；0.2.1 起由 `publish.yml` 以 OIDC 自动发布），`market/` 条目已收录
 - [x] 增加"评审上下文快照"调试开关，便于排查评审为何拒绝
 - [x] GitHub Actions 增加 macOS / Linux / Windows 运行器上的测试矩阵
-- [ ] 在 DSH 0.3.0-rc.4 上复跑真机 A/B/C，并实测 timed 迟到回答与审批弹窗通道
+- [x] 在 DSH 0.3.0-rc.4 上复跑真机 A/B/C（2026-12-20 通过）
+- [ ] 在 DSH 0.3.0-rc.4 上真机验证 timed 迟到回答与审批弹窗通道
 
 ### 🙏 致谢
 

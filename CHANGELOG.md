@@ -4,7 +4,7 @@
 
 ## v0.2.2（2026-12-20）
 
-> 授权补全版本：补上 timed 迟到回答与审批弹窗的一次性批准，修复重复调用错配，并增加调试快照与增量 Session 读取；已对照 DSH 0.3.0-rc.4。
+> 授权补全版本：补上 timed 迟到回答与审批弹窗的一次性批准，修复重复调用错配，并增加调试快照与增量 Session 读取；已对照 DSH 0.3.0-rc.4，并在 rc.4 上真机复跑 A/B/C 通过。
 
 ### 新增
 
@@ -23,12 +23,12 @@
 ### 兼容性
 
 - `engines.dsh` 恢复为 `^0.3.0-rc.1`（覆盖 `0.3.x`，不包含 `0.4.0`）；`engines.node` 保持 `^24.22.3 || >=26.13.1`。
-- 此前已核对 rc.1 → rc.2 的[发布说明](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2)与相关源码；本次再核对 rc.3 / rc.4 的发布说明与 rc.2 → rc.4 源码树：`auto-review`、`llm`、`session`、`session-store`、`tool-ask-user`、`tool-registry-ptc`、`plugin-compatibility` 等依赖源码未变（只有包版本号与文档变化）。唯一相关改动是 `user-questions` 新增阻塞提问的 Host 超时（`ASK_TIMED_OUT` 错误结果，本插件继续按 `isError` 跳过）；rc.4 上 timed 迟到回答与审批事件形状仍如实现所用。未复跑 A/B/C 真机验证。
+- 此前已核对 rc.1 → rc.2 的[发布说明](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2)与相关源码；本次再核对 rc.3 / rc.4 的发布说明与 rc.2 → rc.4 源码树：`auto-review`、`llm`、`session`、`session-store`、`tool-ask-user`、`tool-registry-ptc`、`plugin-compatibility` 等依赖源码未变（只有包版本号与文档变化）。唯一相关改动是 `user-questions` 新增阻塞提问的 Host 超时（`ASK_TIMED_OUT` 错误结果，本插件继续按 `isError` 跳过）；rc.4 上 timed 迟到回答与审批事件形状仍如实现所用。已在 rc.4 上真机复跑 A/B/C 通过（2026-12-20）。
 - 继续支持没有 `readEvents()` 的宿主（回退同步 `snapshotEvents()`）；`llm/stream` 同步返回 AsyncIterable、`WeakSet` 防递归等不变量未变。
 
 ### 文档 / 版本号
 
-- 版本号保持 `0.2.2`（发版日 2026-12-20）；两个 README 的兼容性表、原理图、测试数、配置表、安全模型与技术细节同步；路线图中迟到回答、审批弹窗、调试开关、功能图与 CI 矩阵标记完成，并新增 rc.4 真机复测的待办。
+- 版本号保持 `0.2.2`（发版日 2026-12-20）；两个 README 的兼容性表、原理图、测试数、配置表、安全模型与技术细节同步；路线图中迟到回答、审批弹窗、调试开关、功能图与 CI 矩阵标记完成，并更新 rc.4 真机验证状态。
 - 两个 README 的徽章区新增 dsh.so 风险徽章，链接到该插件在 dsh.so 的条目。
 - `scripts/validate.mjs` 的 `engines.dsh` 校验支持 `>=` 范围（向前兼容）；`AGENTS.md`、`PUBLISHING.md` 与 `docs/agent-guides/releasing.md` 同步 `^0.3.0-rc.1` 的版本范围说明。
 - npm 安装说明改为以 `npm view` 的输出为准，不再记录“某版本尚未发布”的瞬时状态。
@@ -37,6 +37,7 @@
 
 - `npm test`：44 项全绿（纯逻辑 23 + 装配 21）。
 - `npm run check`：13 项全绿。
+- 2026-12-20 在 DSH 0.3.0-rc.4 上以本地 link 安装 `0.2.2`，在真实 Auto review 会话复跑 A/B/C 通过：A 授权后删除成功且无 `approval/asked`；B 未授权删除被拒、用户拒绝审批；C 明确回答「不要删除」后被拒并逐字引用原话。timed 迟到回答与审批弹窗两个新通道仅单测。
 - 用 DSH 0.3.0-rc.4 自带的 `semver` 与 `evaluatePluginCompatibility()` 核对清单：`^0.3.0-rc.1` 对 `0.3.0-rc.4` 判定兼容。
 - `npm run pack:dry`：随包文件包含新增的 3 个 docs 文件，与 `package.json.files` / CI 清单一致。
 
