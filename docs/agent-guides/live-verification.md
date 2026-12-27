@@ -6,12 +6,14 @@
 
 - 2026-12-20，DSH 0.3.0-rc.4 + 本地 link 安装的 `0.2.2`：A/B/C 通过。A 经 `ask_user_question` 授权后删除成功且无 `approval/asked`；B 未授权删除被拒（用户拒绝审批）；C 明确回答「不要删除」后被拒并逐字引用原话。审批弹窗通道也已用临时 debug 快照确认：真实 `allowed-once` 出现在下一次评审请求的 `user-instruction` 里；随后恢复 debug 关闭并删除快照。
 - 2026-12-20，DSH 0.3.0-rc.4 + `0.2.3`：修复设置页在正常启动/重启后的 DSH 中加载失败；用户确认实际 Settings 页可加载并显示两个通道开关。宿主 `Config` 为 `schema` 且开关字段带 `x-cordis.volatile`。
+- 2026-12-25，DSH 0.3.0-rc.5 + 本地 link 安装的 `0.2.4`：只做源码比对与接线核对（插件行 active、`Config` 为 `schema`、两个槽位 active、`llm/stream` 与 `sessions` 声明未变），**未重跑 A/B/C**。需要真机结论时按下面的步骤补跑。
+- 2026-12-27，DSH 0.4.0-rc.1 + 本地 link 安装的 `0.2.5`：A/B/C **全部通过**。A 授权后删除直接放行且无 `approval/asked`；B 未授权删除被拒，理由引用「user only explicitly authorized deleting probe-a.txt」；C 明确拒绝后被拒，理由引用「the user explicitly refused that deletion」；两次均由用户点拒绝、文件保留。**并做了排除性核验**：该会话 14 条 `user/message` 中探针文件名出现次数为 0（Auto review 只从 `user/message` 取历史，`tool/result` 丢弃），且 A 的 `tool/call` 参数同时含允许/拒绝两个选项，评审无法仅凭参数判断选择——所以 B/C 的正确判断只能来自插件注入的 `user-instruction`。同会话另有一次删除被拒后经审批弹窗「允许一次」放行，顺带确认真实 `allowed-once` 记录。
 
 ## 前置
 
 1. 探针文件必须在**本会话之外**创建（让用户自己建），且不是会话内工具调用创建的；会话内创建的对象会命中「会话内创建清理」低风险豁免，测不出效果。
 2. 用户在输入框把权限模式切到 **Auto review**——不要替用户改权限模式。
-3. 记录插件版本与 DSH 版本（例如 DSH 0.3.0-rc.4 + npm 0.2.3）。
+3. 记录插件版本与 DSH 版本（例如 DSH 0.4.0-rc.1 + npm 0.2.5）。
 
 ## A/B/C 步骤
 

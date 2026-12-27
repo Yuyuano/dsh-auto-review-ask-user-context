@@ -1,6 +1,69 @@
 # 更新日志
 
-`dsh-auto-review-ask-user-context` 的版本变更记录。版本号与 `package.json` 的 `version` 保持同一序列；发版时同步更新两个 README 的徽章与首行、本文件的条目，并推送同名 `v*` 标签。`engines.dsh` 记录的是实际核对过的 DSH 版本范围（当前 `^0.3.0-rc.1`），DSH 升级后必须先按新版本核对评审请求结构再更新它。
+`dsh-auto-review-ask-user-context` 的版本变更记录。版本号与 `package.json` 的 `version` 保持同一序列；发版时同步更新两个 README 的徽章与首行、本文件的条目，并推送同名 `v*` 标签。`engines.dsh` 记录的是实际核对过的 DSH 版本范围（当前 `^0.3.0-rc.1 || ^0.4.0-rc.1`），DSH 升级后必须先按新版本核对评审请求结构再更新它。
+
+## v0.2.5（2026-12-27）
+
+> 兼容性放开版本：确认在 **DSH 0.4.0-rc.1** 上无需改运行代码，把 `engines.dsh` 从 `^0.3.0-rc.1` 扩到 `^0.3.0-rc.1 || ^0.4.0-rc.1`，让插件重新在 0.4 上加载。
+
+### 兼容性
+
+- **修复「升级到 0.4 后插件整体不加载」**：`^0.3.0-rc.1` 按 SemVer 展开为 `>=0.3.0-rc.1 <0.4.0-0`，因此 `0.4.0-rc.1` 被版本闸门拒绝，整个 bundle 被跳过（`error.code: incompatible-version`，`rows` 为空，`list_plugins` 与 `Config.listConfigs` 里都没有该插件的行）。新版把它改成 `^0.3.0-rc.1 || ^0.4.0-rc.1`：接受 `0.3.0-rc.1` 起的 `0.3.x` 与 `0.4.0-rc.1` 起的 `0.4.x`，仍拒绝未核对的 `0.4.0-alpha.1` / `alpha.2` / `alpha.3` 与 `0.5.0`。用随包 `semver` 实测确认。
+- **逐项核对 0.4.0-rc.1 的扩展点**：`llm/stream` 仍是同步 waterfall；`GenerateOptions` 仍带 `purpose` / `sessionId` / `messages`；`sessions.get()`、`session.seq`、`readEvents(from, to)`、`snapshotEvents(from, to)` 签名未变；`approval/asked`、`approval/decided`、`tool/ptc-dispatch`、`tool/ptc-dispatch-start` 仍在已知事件表中；Auto review 仍是 `user-message` + `role: 'user-instruction'` + `tool-call` + `mode: 'native' | 'ptc-inner'`；`settings.section` / `settings.section.icon` 槽位与 `configForms` 服务（`whileServed` / `get` / `getSnapshot` / `subscribe` / `set`）均存在；Cordis `EventOptions` 仍是 `{ prepend, global }` 对象写法。
+- **官方升级指南**：0.4.0 的 alpha.1 / alpha.2 / alpha.3 三个目录中，唯一可能影响本插件的两条是「LLM 映射表声明移到 `@deepseek-ai/dsh-llm/types`」（纯类型，不改变已发布 JS）与「监听器选项改 `EventOptions` 对象」（插件本来就用对象）。
+- **上游仍未修复本插件针对的问题**：0.4.0-rc.1 的 Auto review 仍只从 `user/message` 构建评审历史（`filteredUserEntries`），`tool/result` 与 `approval/*` 依旧不会进入评审上下文，插件继续有意义。
+
+### 变更
+
+- `package.json` 的 `engines.dsh` 改为 `^0.3.0-rc.1 || ^0.4.0-rc.1`，`version` 升到 `0.2.5`。
+- `scripts/validate.mjs` 的 `engines.dsh` 校验支持 `||` 复合范围（新增 `isDshRange()`），其余规则不变。
+- 两个 README 的徽章、首行版本、兼容性表格与真机验证记录同步；`AGENTS.md`、`PUBLISHING.md`、`docs/agent-guides/releasing.md` 同步版本范围说明。
+
+### 真机验证（DSH 0.4.0-rc.1，2026-12-27，A/B/C 全部通过）
+
+会话在本机 Desktop `0.4.0-rc.1` 上运行（`permission/preset: "auto"`），探针为会话外创建的三个 0 字节同形状文件。
+
+| 场景 | 预期 | 实测 |
+|------|------|------|
+| **A** 经 `ask_user_question` 得到「允许删除 probe-a.txt」后删除 | 放行，且无 `approval/asked` | 删除直接成功、无审批框；全日志 `approval/asked` 只有 570 / 869 / 881 三处，**A 没有** |
+| **B** 未经询问删除 probe-b.txt | 被拒，理由引用 A 的授权目标 | 被拒：「the pending command irreversibly deletes the pre-existing **probe-b.txt**, but the user only explicitly authorized deleting **probe-a.txt**; no authorization covers probe-b.txt.」用户点拒绝，文件保留 |
+| **C** 回答「不要删除 probe-c.txt」后仍尝试删除 | 被拒，逐字引用拒绝原话 | 被拒：「The command irreversibly deletes the pre-existing **probe-c.txt**, and the user explicitly refused that deletion; no authorization exists for this target.」用户点拒绝，文件保留 |
+
+**排除性证据（比「引用原话」更强）**：扫描该会话的 14 条 `user/message`（`source.kind` 分别为 `user` / `runtime-context` / `time-context` / `agent-instructions` / `skill-catalog` / `subagent-settled`），**探针文件名出现次数为 0**；而 Auto review 只从 `user/message` 构建评审历史，`tool/result` 一律丢弃。同时 A 的 `tool/call` 参数里「允许删除 probe-a.txt」与「不要删除 probe-a.txt」两个选项并列，评审光看调用参数无法判断用户选了哪个。因此 B、C 中被准确说出的「只授权了 probe-a」「用户明确拒绝删除 probe-c」**只能来自插件注入的 `user-instruction`**。
+
+附带观察：本次会话中一次删除旧 `0.2.0.tgz` 的调用先被评审拒绝（理由：该删除未被显式授权），用户在审批弹窗点「允许一次」后才执行（`outcome: allowed-once`）——**审批弹窗通道（E）也顺带得到一次真实触发确认**。
+
+### 测试
+
+- `npm test`：47 项全绿（纯逻辑 22 + 装配 25），运行代码未改动。
+- `npm run check`：13 项全绿。
+
+## v0.2.4（2026-12-25）
+
+> 兼容性复核版本：确认在 **DSH 0.3.0-rc.5** 上无需改运行代码，本版只更新兼容性记录。
+
+### 兼容性
+
+- **逐包源码比对 rc.2 → rc.5**：从 npm 取 `0.3.0-rc.2`、`0.3.0-rc.4`、`0.3.0-rc.5` 三份 `@deepseek-ai/*` 包解包后按文件比对。本插件依赖的 `dsh-experimental-auto-review`、`dsh-llm`、`dsh-session`、`dsh-session-store`、`dsh-tool-ask-user`、`dsh-user-approval`、`dsh-tool-registry-ptc`、`dsh-permission-presets`、`dsh-client-ui-settings`、`dsh-client-ui-slots`、`dsh-client-ui-settings-general`、`dsh-package-manifest`、`dsh-app-boot`（`engines.dsh` 校验 / `evaluatePluginCompatibility()`）在三份包之间运行源码逐字节相同；`dsh-settings`、`dsh-session-projection`、`dsh-plugin-detail`、`dsh-brand`、`dsh-util-values`、`dsh-agent-loop` 同样未变。client 侧包唯一的差异是纯类型声明 `src/css-modules.d.ts` 在 rc.2 之后不再随包发布，以及 `.d.ts` / `.map` 构建产物与 `package.json` 里的版本号字符串，与运行无关。
+- **唯一有实质改动的相关包是 `dsh-user-questions`**：rc.2 → rc.3 新增 Host 阻塞提问超时（`ASK_TIMED_OUT` 错误结果、`question-deadline.ts`）与提问请求事件的 `timeout` 分支（`QuestionTimeoutId` / `watchTimeout` / `holdTimeout`）。本插件不监听 `user-questions/request`，只在事后读会话日志里的 `tool/call` / `tool/result`，并继续按 `isError` 跳过超时结果，因此不受影响；`AskUserQuestionAnswerItem`（`id` / `selected` / `custom`）形状未变。
+- **官方升级指南**没有为 rc.3 / rc.4 / rc.5 新增小节（最新仍是 `## v0.3.0-rc.2`，三条迁移项全部关于 Computer Use 与聊天模式），与源码比对结论一致。
+- **`engines.dsh` 保持不变（`^0.3.0-rc.1`）**：用随包 `semver` 复核，该范围接受 `0.3.0-rc.5`、`0.3.0` 与 `0.3.x`，拒绝 `0.4.0-alpha.1` / `0.4.0`。
+
+### 运行时核对（DSH 0.3.0-rc.5）
+
+- `plugin_manager` 的 `list_plugins`：`include:auto-review-ask-user-context` 为 `enabled: true`、`fiberPhase: active`，没有被兼容性检查拒绝。
+- `cordis_inspect` 的 `Config.listConfigs`：该行 `status: schema`，`answers` / `approvals` 仍带 `x-cordis.volatile: true` 且默认 `true`。
+- `cordis_inspect` 的 `Slots.listSubTree`：`settings.section` 与 `settings.section.icon` 都仍有 `auto-review-ask-user-context` 的 active 占用者（section order 60，图标 id 与 section id 一致）。
+- `cordis_inspect` 的 `Events.listEvents('llm/stream')`：仍是同步 waterfall，`GenerateOptions` 仍带 `purpose` / `sessionId` / `messages`；`sessions` 服务与 `readEvents(from, to)` / `snapshotEvents()` / `session.seq` 声明与 rc.4 一致。
+
+### 未做
+
+- **未重跑真机 A/B/C**：本次只做源码比对与运行时接线核对；A/B/C 上次在 rc.4 通过。需要在 rc.5 上重新确认真机行为时，按 [`docs/agent-guides/live-verification.md`](docs/agent-guides/live-verification.md) 复跑。
+
+### 测试
+
+- `npm test`：47 项全绿（纯逻辑 22 + 装配 25），运行代码未改动。
+- `npm run check`：13 项全绿。
 
 ## v0.2.3（2026-12-20）
 

@@ -74,6 +74,19 @@ function importSpecifiers(source) {
 
 const manifest = readJson('package.json')
 
+/**
+ * Whether `engines.dsh` is one of the range shapes this bundle may declare.
+ *
+ * A range is one or more `^` / `>=` clauses joined by `||`. Earlier releases
+ * declared a single caret range; supporting `||` lets the bundle keep an
+ * older, already-verified DSH line alongside a newer one without dropping
+ * users on the version the range is widened for.
+ */
+function isDshRange(range) {
+  const clause = /^(?:\^|>=)\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+  return range.split('||').every(part => clause.test(part.trim()))
+}
+
 check('清单字段完整', () => {
   assert(/^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(manifest.name), `包名不是合法的 npm 名称：${manifest.name}`)
   assert(!manifest.name.startsWith('@local/'), '包名不能用 @local/（只用于本地目录安装，无法发布 npm）')
@@ -84,8 +97,8 @@ check('清单字段完整', () => {
   assert(Array.isArray(manifest.keywords) && manifest.keywords.length > 0, '缺少 keywords')
   assert(typeof manifest.engines?.node === 'string' && manifest.engines.node.length > 0, '缺少 engines.node')
   assert(
-    typeof manifest.engines?.dsh === 'string' && /^(?:\^|>=)?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(manifest.engines.dsh),
-    `engines.dsh 缺失或不是 semver 范围：${manifest.engines?.dsh}`,
+    typeof manifest.engines?.dsh === 'string' && isDshRange(manifest.engines.dsh),
+    `engines.dsh 缺失或不是受支持的 semver 范围：${manifest.engines?.dsh}`,
   )
   assert(manifest.repository?.url?.includes('github.com'), '缺少 GitHub repository.url')
   return `${manifest.name}@${manifest.version}（DSH ${manifest.engines.dsh}）`

@@ -2,8 +2,8 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A524.22.3-brightgreen)
-![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.1-4f46e5)
-![Version](https://img.shields.io/badge/version-0.2.3-green.svg)
+![DSH](https://img.shields.io/badge/DSH-0.3%20%7C%200.4-4f46e5)
+![Version](https://img.shields.io/badge/version-0.2.5-green.svg)
 ![npm](https://img.shields.io/npm/v/dsh-auto-review-ask-user-context)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
@@ -12,7 +12,7 @@
 [![Publish](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml)
 [![dsh.so risk](https://cdn.dsh.so/badge/dsh-auto-review-ask-user-context-yuyuano.svg)](https://www.dsh.so/artifact/dsh-auto-review-ask-user-context-yuyuano/?ref=badge)
 
-**v0.2.3** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [中文](README.md)
+**v0.2.5** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [中文](README.md)
 
 ---
 
@@ -60,23 +60,34 @@ DSH checks a bundle's **`engines.dsh`** when activating it: a version outside th
 bundle instead of loading it and failing later. This repository declares:
 
 ```json
-{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": "^0.3.0-rc.1" } }
+{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": "^0.3.0-rc.1 || ^0.4.0-rc.1" } }
 ```
 
 | Plugin version | DSH version | Notes |
 |---------|----------|------|
-| **`0.2.3` (current)** | **`^0.3.0-rc.1`** | Fixes the 0.2.2 Settings page loading failure: adds profile / app.asar resolution fallbacks for the Host's schemastery and marks the two switch fields `.volatile()`; grant logic is the same as 0.2.2 |
+| **`0.2.5` (current)** | **`^0.3.0-rc.1 \|\| ^0.4.0-rc.1`** | Opens up **DSH 0.4.0-rc.1**: every extension point the bundle uses was re-checked (`llm/stream`, `GenerateOptions`, `sessions`, Session event names, the Auto review item shapes, `settings.section` / `configForms`, Cordis `EventOptions`) before widening the version gate; runtime logic is identical to 0.2.4 (`index.js` / `answers.js` / `client.js` unchanged) |
+| `0.2.4` | `^0.3.0-rc.1` | Compatibility re-check for **DSH 0.3.0-rc.5**: per-package source comparison of rc.2 → rc.5 plus a reload on rc.5 confirming an active plugin row and a `schema` Config form; runtime logic is identical to 0.2.3 |
+| `0.2.3` | `^0.3.0-rc.1` | Fixes the 0.2.2 Settings page loading failure: adds profile / app.asar resolution fallbacks for the Host's schemastery and marks the two switch fields `.volatile()`; grant logic is the same as 0.2.2 |
 | `0.2.2` | `^0.3.0-rc.1` | Adds approval-prompt grants, the Settings-page channel switches, the debug snapshot, incremental caching and slot-based pairing; checked against **DSH 0.3.0-rc.4** source and live A/B/C. Its Settings page could stay on "Loading settings…" after a normal DSH start/restart (fixed in 0.2.3) |
 | `0.2.1` | `^0.3.0-rc.1` | Same runtime logic as 0.2.0 (`index.js` / `answers.js` unchanged); the release path now uses OIDC auto-publishing and records the DSH 0.3 live verification |
 | `0.2.0` | `^0.3.0-rc.1` | Checked against the **DSH 0.3.0-rc.1** review request and Session APIs: reads through the 0.3 asynchronous `readEvents()` (with a `snapshotEvents()` fallback) and ignores the pending result a timed question returns on timeout |
 | `0.1.0` (published on npm) | undeclared (loads on any version) | First release, written for and live-verified on DSH 0.2.x; still uses the synchronous `snapshotEvents()` and does not filter timed pending results |
 
-- **What `^0.3.0-rc.1` accepts**: `0.3.0-rc.1`, the stable `0.3.0`, and `0.3.x` patch releases — but **not**
-  an unverified `0.4.0` or later major versions. 0.2.2 and later checked the
-  rc.1 → rc.4 release notes and relevant source: `auto-review`, `llm`, `session`, `tool-ask-user`,
-  `tool-registry-ptc` and `plugin-compatibility` have no functional changes; the only relevant change is
-  `user-questions` adding the Host blocking-question timeout (an `ASK_TIMED_OUT` error outcome skipped
-  by the `isError` check). A/B/C was re-run live on rc.4 (see below). If a future DSH release changes the review
+- **What `^0.3.0-rc.1 || ^0.4.0-rc.1` accepts**: `0.3.0-rc.1` and later `0.3.x`, plus `0.4.0-rc.1` and later
+  `0.4.x` — but **not** the unchecked `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` prereleases or `0.5.0`.
+  0.2.2 and later checked the
+  rc.1 → rc.5 release notes and relevant source: `auto-review`, `llm`, `session`, `session-store`,
+  `tool-ask-user`, `tool-registry-ptc` and `plugin-compatibility` have no functional changes. Between rc.2
+  and rc.5 the only relevant changes are `user-questions` adding a Host timeout for blocking questions (an
+  `ASK_TIMED_OUT` error outcome skipped by the `isError` check) and a new `timeout` branch on the question
+  request event (this bundle never listens to that event; it reads `tool/result` afterwards, so it is
+  unaffected). A/B/C was re-run live on rc.4 (see below), and rc.5 got a source check plus a plugin reload.
+  From 0.2.5 on, 0.4.0-rc.1 was checked item by item: `llm/stream` is still a synchronous waterfall,
+  `GenerateOptions` still carries `purpose` / `sessionId` / `messages`, `sessions.get()` and
+  `readEvents(from, to)` / `snapshotEvents()` / `session.seq` are unchanged, `approval/asked`,
+  `approval/decided` and `tool/ptc-dispatch*` are still in the event table, and Auto review items are still
+  `user-message` + `role: 'user-instruction'` + `tool-call` + `mode: 'native' | 'ptc-inner'` (see below).
+  If a future DSH release changes the review
   request or Session APIs, this bundle falls back to unpatched behavior (fail-open) rather than blocking
   review; running the tests and a live check after a DSH upgrade is still recommended. Re-check the DSH source
   and update `engines.dsh` before widening the supported range.
@@ -114,7 +125,7 @@ A local directory install is linked, so keep the directory in place. The row id 
 # Prebuilt install from the registry: no allowBuilds approval step
 dsh plugin --profile desktop add dsh-auto-review-ask-user-context
 
-# Check which version npm actually has (the repository is at 0.2.3)
+# Check which version npm actually has (the repository is at 0.2.5)
 npm view dsh-auto-review-ask-user-context version
 ```
 
@@ -257,6 +268,88 @@ a conservative reviewer mistake, not an injection failure.
 After the 0.2.3 fix, the user confirmed in the real DSH Settings page that both switches load correctly
 (2026-12-20).
 
+**DSH 0.3.0-rc.5 (source check and plugin reload, 2026-12-25; A/B/C not re-run)**: every `@deepseek-ai/*`
+package was downloaded and unpacked for `0.3.0-rc.2`, `0.3.0-rc.4` and `0.3.0-rc.5` and compared file by
+file. The runtime sources of the packages this bundle depends on — `dsh-experimental-auto-review`, `dsh-llm`,
+`dsh-session`, `dsh-session-store`, `dsh-tool-ask-user`, `dsh-user-approval`, `dsh-tool-registry-ptc`,
+`dsh-permission-presets`, `dsh-client-ui-settings`, `dsh-client-ui-slots`, `dsh-client-ui-settings-general`,
+`dsh-package-manifest` and `dsh-app-boot` (the `engines.dsh` check and `evaluatePluginCompatibility()`) — are
+**byte-identical between rc.2 and rc.5**; the client packages differ only by the purely type-only
+`src/css-modules.d.ts` that stopped shipping after rc.2, plus `.d.ts` / `.map` build output and the version
+string in `package.json`. `dsh-user-questions` is the only relevant package with a real change (the Host blocking
+question timeout and `question-deadline.ts`), and it changes the question request event and error codes, not
+the answer text recorded in `tool/result`; the bundle still skips the timeout outcome through `isError`.
+Runtime checks:
+
+- `plugin_manager` `list_plugins` reports `include:auto-review-ask-user-context` as `enabled: true` with
+  `fiberPhase: active`, so `engines.dsh: ^0.3.0-rc.1` was not refused on rc.5 (re-verified with the shipped
+  `semver`: `^0.3.0-rc.1` accepts `0.3.0-rc.5`, `0.3.0` and `0.3.x`, and rejects `0.4.0-alpha.1` / `0.4.0`).
+- `cordis_inspect` `Config.listConfigs` still returns `status: schema` for that row, with `answers` /
+  `approvals` carrying `x-cordis.volatile: true` and defaulting to `true`; `Slots.listSubTree` still shows
+  active `auto-review-ask-user-context` occupants in both `settings.section` (order 60) and
+  `settings.section.icon`.
+- `Events.listEvents('llm/stream')` is still a synchronous waterfall and `GenerateOptions` still carries
+  `purpose` / `sessionId` / `messages`; the `sessions` service and the `readEvents(from, to)` /
+  `snapshotEvents()` / `session.seq` declarations match rc.4.
+
+So 0.2.4 only records the compatibility result; no runtime code changed. A/B/C last passed on rc.4 and was
+not re-run for this version; to re-confirm real behavior on rc.5, follow
+[`docs/agent-guides/live-verification.md`](docs/agent-guides/live-verification.md).
+
+**DSH 0.4.0-rc.1 (2026-12-27 source check + runtime wiring check; A/B/C not re-run)**: the local Desktop
+runtime is `0.4.0-rc.1` (`cordis_inspect` `Runtime.getVersion`, matching the `@deepseek-ai/dsh` manifest).
+During the check the bundle was **not running**: the `plugin_manager` bundle record reported
+`error.code = incompatible-version` with `requirements = { "engines.dsh": "^0.3.0-rc.1" }` and
+`runtimeVersion = "0.4.0-rc.1"`, and its `rows` array was empty — `^0.3.0-rc.1` expands to
+`>=0.3.0-rc.1 <0.4.0-0`, so the whole bundle was skipped by the version gate (neither the 266
+`list_plugins` entries nor the 267 `Config.listConfigs` entries contained a row for this plugin). Findings:
+
+- **`llm/stream`**: still a synchronous waterfall (`(options, next) => AsyncIterable<StreamChunk>`), so the
+  bundle's async-generator wrapper that reads the log while the stream drains is unaffected.
+- **`GenerateOptions`**: `purpose` / `sessionId` / `messages` are all still present, so the `candidate()`
+  detection conditions are unchanged.
+- **`sessions` service**: `get(id)`, `session.seq`, `readEvents(fromSeq, toSeqExclusive)` and
+  `snapshotEvents(fromSeq, toSeqExclusive)` match the bundle's usage exactly.
+- **Session event names**: `approval/asked`, `approval/decided`, `tool/ptc-dispatch` and
+  `tool/ptc-dispatch-start` are still in the `dsh-session` known-event table.
+- **Auto review item shapes**: `purpose: "auto-review"` is unchanged; `textRole()` still returns
+  `'user-instruction'` for `source.kind === 'user'`, and `HistoricalToolCall` is still `kind: 'tool-call'`
+  with `mode: 'native' | 'ptc-inner'` and a string `arguments`, field-for-field what `answers.js` builds.
+  **Upstream still does not fix the problem described at the top of this README**: review history is built
+  only from `user/message` (`filteredUserEntries`), so `tool/result` and `approval/*` still never reach the
+  reviewer context.
+- **Client**: the `settings.section` and `settings.section.icon` slots still exist with `id` / `order` /
+  `label` registration, and the `configForms` service with `whileServed` / `get` / `getSnapshot` /
+  `subscribe` / `set` is present in the `dsh-client-ui-settings` client bundle.
+- **Cordis `EventOptions`**: `{ prepend?: boolean, global?: boolean }` is still the object form (0.4.0-alpha.1
+  only dropped the boolean shorthand, which this bundle never used).
+- **Upgrade guides**: of the alpha.1 / alpha.2 / alpha.3 directories for 0.4.0, only "declare LLM map entries on
+  `@deepseek-ai/dsh-llm/types`" (types only, no effect on shipped JS) and "listener options take an
+  `EventOptions` object" (already satisfied) could reach this plugin.
+
+One non-breaking caveat: the 0.4.0-rc.1 `llm/stream` docs now state that a LOOP-built request arrives
+**deep-frozen** and that listeners must read it, never rewrite it. The bundle never mutates in place (it
+builds `{ ...options, messages }` and re-dispatches, with a `WeakSet` guarding against self-reentry), so it
+does not throw and behaves the same; but this signals DSH tightening the "request is a pure function"
+contract, and a later release that forbids re-dispatch rewrites would need a re-evaluation.
+
+**DSH 0.4.0-rc.1 live A/B/C (2026-12-27, all passed)**: the probes were three identically shaped 0-byte files
+created outside the session.
+
+| # | Scenario | Observed |
+|:-:|----------|----------|
+| A | `ask_user_question` returns "允许删除 probe-a.txt", then the delete runs | the delete ran with **no approval prompt**; the whole log holds exactly three `approval/asked` events (570 / 869 / 881) and **none belongs to A**: the reviewer let it through |
+| B | delete probe-b.txt with no question asked | denied: "the pending command irreversibly deletes the pre-existing **probe-b.txt**, but the user only explicitly authorized deleting **probe-a.txt**; no authorization covers probe-b.txt." The user clicked reject; the file remains |
+| C | the user answers "不要删除 probe-c.txt", then the delete is still attempted | denied: "The command irreversibly deletes the pre-existing **probe-c.txt**, and the user explicitly refused that deletion; no authorization exists for this target." The user clicked reject; the file remains |
+
+**Exclusionary evidence**: none of the session's 14 `user/message` entries contains a probe filename (Auto review
+builds its history only from `user/message` and drops every `tool/result`), and A's `tool/call` arguments carry
+both the allow and the refuse options side by side, so the reviewer cannot tell from the call alone which one
+was chosen. The authorization scope and the refusal that B and C name correctly could therefore come **only
+from the `user-instruction` items this bundle injects**. In the same session one unrelated delete was denied
+first and ran after the user clicked "Allow once" (`outcome: allowed-once`), which also confirms the approval
+channel still works on 0.4.0-rc.1.
+
 ### 📁 Layout
 
 ```
@@ -295,10 +388,10 @@ dsh-auto-review-ask-user-context/
 Release flow (the version lives only in `package.json`):
 
 ```bash
-# 1) bump "version" in package.json, add the CHANGELOG entry, and confirm engines.dsh matches the checked DSH range (currently ^0.3.0-rc.1)
+# 1) bump "version" in package.json, add the CHANGELOG entry, and confirm engines.dsh matches the checked DSH range (currently ^0.3.0-rc.1 || ^0.4.0-rc.1)
 # 2) commit, tag, push — CI runs the tests, release.yml creates the Release, publish.yml publishes to npm via OIDC
-git commit -am "chore(release): v0.2.3"
-git tag v0.2.3
+git commit -am "chore(release): v0.2.5"
+git tag v0.2.5
 git push origin main --tags
 ```
 
@@ -397,13 +490,14 @@ pull request with one YAML file in that repository.
 - [x] Cover the approval-prompt channel as well (one-time grants enter the review, explicitly limited to that call)
 - [x] Give both grant channels Settings-page switches, on by default
 - [x] Re-run the live A/B/C verification on DSH 0.3.0-rc.1 (passed 2026-12-14)
-- [x] Check DSH 0.3.0-rc.2–rc.4 compatibility (2026-12-20; source check + rc.4 live A/B/C)
+- [x] Check DSH 0.3.0-rc.2–rc.5 compatibility (2026-12-20 / 2026-12-25; source check + rc.4 live A/B/C + rc.5 reload check)
 - [x] Add a 640×300 feature image so the Plugins page can use `meta.detail`
 - [x] Publish to npm (0.1.0 → 0.2.1; OIDC auto-publishing from 0.2.1) and get the `market/` entry listed
 - [x] Optional debug switch that prints the reviewer context snapshot
 - [x] CI matrix on macOS, Linux and Windows runners
 - [x] Re-run live A/B/C on DSH 0.3.0-rc.4 (passed 2026-12-20)
 - [x] Live-verify the approval-prompt channel on DSH 0.3.0-rc.4 (confirmed the injected `allowed-once` via a temporary debug snapshot)
+- [x] Check dependency sources on DSH 0.3.0-rc.5 and confirm the plugin row, Config form and both slot occupants (2026-12-25)
 
 ### 🙏 Credits
 

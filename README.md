@@ -2,8 +2,8 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A524.22.3-brightgreen)
-![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.1-4f46e5)
-![Version](https://img.shields.io/badge/version-0.2.3-green.svg)
+![DSH](https://img.shields.io/badge/DSH-0.3%20%7C%200.4-4f46e5)
+![Version](https://img.shields.io/badge/version-0.2.5-green.svg)
 ![npm](https://img.shields.io/npm/v/dsh-auto-review-ask-user-context)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
@@ -12,7 +12,7 @@
 [![Publish](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml/badge.svg)](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/actions/workflows/publish.yml)
 [![dsh.so risk](https://cdn.dsh.so/badge/dsh-auto-review-ask-user-context-yuyuano.svg)](https://www.dsh.so/artifact/dsh-auto-review-ask-user-context-yuyuano/?ref=badge)
 
-**v0.2.3** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [English](README.en.md)
+**v0.2.5** · [GitHub](https://github.com/Yuyuano/dsh-auto-review-ask-user-context) · [Releases](https://github.com/Yuyuano/dsh-auto-review-ask-user-context/releases) · [CHANGELOG](CHANGELOG.md) · [English](README.en.md)
 
 ---
 
@@ -54,22 +54,30 @@ DSH 在激活 bundle 时会用 `package.json` 的 **`engines.dsh`** 校验正在
 而不是加载后再出错。本仓库当前声明：
 
 ```json
-{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": "^0.3.0-rc.1" } }
+{ "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": "^0.3.0-rc.1 || ^0.4.0-rc.1" } }
 ```
 
 | 插件版本 | DSH 版本 | 说明 |
 |---------|----------|------|
-| **`0.2.3`（当前）** | **`^0.3.0-rc.1`** | 修复 0.2.2 设置页加载失败：补齐 profile / app.asar 的宿主 schemastery 解析回退，并为两个开关字段声明 `.volatile()`；授权逻辑与 0.2.2 相同 |
+| **`0.2.5`（当前）** | **`^0.3.0-rc.1 \|\| ^0.4.0-rc.1`** | 放开 **DSH 0.4.0-rc.1**：逐项核对 0.4 用到的全部扩展点（`llm/stream`、`GenerateOptions`、`sessions`、Session 事件名、Auto review 条目形状、`settings.section` / `configForms`、Cordis `EventOptions`）后把版本闸门扩到这个范围；运行逻辑与 0.2.4 完全相同（`index.js` / `answers.js` / `client.js` 未改） |
+| `0.2.4` | `^0.3.0-rc.1` | 针对 **DSH 0.3.0-rc.5** 的兼容性复核版本：逐包比对 rc.2 → rc.5 的源码树后在 rc.5 上重载并确认插件行 active、设置表单为 `schema`；运行逻辑与 0.2.3 完全相同 |
+| `0.2.3` | `^0.3.0-rc.1` | 修复 0.2.2 设置页加载失败：补齐 profile / app.asar 的宿主 schemastery 解析回退，并为两个开关字段声明 `.volatile()`；授权逻辑与 0.2.2 相同 |
 | `0.2.2` | `^0.3.0-rc.1` | 新增审批弹窗通道、设置页开关、调试快照、增量缓存与重复调用配对修复；已对照 **DSH 0.3.0-rc.4** 源码并真机复跑 A/B/C。设置页在正常启动/重启后的 DSH 中可能停在“正在读取设置…”（0.2.3 修复） |
 | `0.2.1` | `^0.3.0-rc.1` | 运行逻辑与 0.2.0 相同（`index.js` / `answers.js` 未改）；发布链路改为 OIDC 自动发布，并记录 0.3 真机验证 |
 | `0.2.0` | `^0.3.0-rc.1` | 按 **DSH 0.3.0-rc.1** 的评审请求与 Session API 核对：改用 0.3 的异步 `readEvents()`（保留 `snapshotEvents()` 回退），忽略 timed 提问超时返回的 pending 结果 |
 | `0.1.0`（npm 已发布） | 未声明（任意版本都会加载） | 首个版本，按 DSH 0.2.x 编写并真机验证；仍用同步 `snapshotEvents()`，未过滤 timed 的 pending 结果 |
 
-- **`^0.3.0-rc.1` 的边界**：接受 `0.3.0-rc.1`、`0.3.0` 正式版与 `0.3.x` 补丁版，**不会**在未验证的
-  `0.4.0` 等更高大版本上加载。0.2.2 起已对照 rc.1 → rc.4 的发布说明与相关源码：`auto-review`、`llm`、`session`、
-  `tool-ask-user`、`tool-registry-ptc`、`plugin-compatibility` 等依赖面没有函数级改动；唯一相关变化是
-  `user-questions` 新增阻塞提问的 Host 超时（以 `ASK_TIMED_OUT` 错误结果结束，本插件按 `isError` 跳过）。
-  已在 rc.4 上复跑真机 A/B/C（见下）。若未来 DSH 改变评审请求或 Session 接口，插件会按 fail-open 退化为未修补请求，
+- **`^0.3.0-rc.1 || ^0.4.0-rc.1` 的边界**：接受 `0.3.0-rc.1` 起的 `0.3.x`，以及 `0.4.0-rc.1` 起的 `0.4.x`，
+  **不会**在未核对的 `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` 或 `0.5.0` 上加载。0.2.2 起已对照 rc.1 → rc.5 的发布说明与相关源码：`auto-review`、`llm`、`session`、
+  `session-store`、`tool-ask-user`、`tool-registry-ptc`、`plugin-compatibility` 等依赖面没有函数级改动；
+  rc.2 → rc.5 之间唯一的相关变化是 `user-questions` 给阻塞提问加了 Host 超时（以 `ASK_TIMED_OUT` 错误结果结束，
+  本插件按 `isError` 跳过）以及提问请求事件新增的 `timeout` 分支（本插件不监听该事件，只在事后读 `tool/result`，
+  因此不受影响）。已在 rc.4 上复跑真机 A/B/C（见下），并在 rc.5 上做源码核对与插件重载验证。
+  0.2.5 起在 0.4.0-rc.1 上逐项核对：`llm/stream` 仍是同步 waterfall，`GenerateOptions` 仍带 `purpose` /
+  `sessionId` / `messages`，`sessions.get()` 与 `readEvents(from, to)` / `snapshotEvents()` / `session.seq` 未变，
+  `approval/asked`、`approval/decided`、`tool/ptc-dispatch*` 仍在事件表内，Auto review 条目仍是
+  `user-message` + `role: 'user-instruction'` + `tool-call` + `mode: 'native' | 'ptc-inner'`（见下）。
+  若未来 DSH 改变评审请求或 Session 接口，插件会按 fail-open 退化为未修补请求，
   而不是阻断评审；升级 DSH 后仍建议先跑测试并做真机核对，扩大支持范围前先重新核对源码并更新 `engines.dsh`。
 - **Node.js**：DSH 0.3.0 起要求 Node **24.22.3+**（24.x 线）或 **26.13.1+**（26.x 线）；本包 `engines.node` 与之一致。
   插件代码本身只用到更老的语法，Node 版本限制来自宿主。
@@ -103,7 +111,7 @@ dsh plugin --profile desktop add ./dsh-auto-review-ask-user-context
 # 预构建安装，免 allowBuilds 构建授权
 dsh plugin --profile desktop add dsh-auto-review-ask-user-context
 
-# 先确认 npm 上的版本（仓库当前为 0.2.3；npm 上最新版本以这里为准）
+# 先确认 npm 上的版本（仓库当前为 0.2.5；npm 上最新版本以这里为准）
 npm view dsh-auto-review-ask-user-context version
 ```
 
@@ -228,6 +236,73 @@ B、C 的拒绝理由只能来自 Auto review 默认丢弃的答题结果，说�
 （order 60），宿主 `Config` 为该行返回 `status: schema`，`answers` / `approvals` 默认值均为 `true`。
 0.2.3 修复后，用户在实际 DSH 设置页确认两个开关已正常加载（2026-12-20）。
 
+**DSH 0.3.0-rc.5（2026-12-25 源码核对 + 插件重载验证；未重复 A/B/C）**：把 npm 上
+`0.3.0-rc.2`、`0.3.0-rc.4`、`0.3.0-rc.5` 三个版本的 `@deepseek-ai/*` 包逐个下载解包后做源码树比对，
+本插件依赖的 `dsh-experimental-auto-review`、`dsh-llm`、`dsh-session`、`dsh-session-store`、`dsh-tool-ask-user`、
+`dsh-user-approval`、`dsh-tool-registry-ptc`、`dsh-permission-presets`、`dsh-client-ui-settings`、
+`dsh-client-ui-slots`、`dsh-client-ui-settings-general`、`dsh-package-manifest`、`dsh-app-boot`（`engines.dsh`
+校验与 `evaluatePluginCompatibility()`）在 **rc.2 → rc.5 之间运行源码逐字节相同**（client 包的差异只有
+`src/css-modules.d.ts` 这个纯类型声明在 rc.2 之后不再随包发布，以及 `.d.ts` / `.map` 构建产物与 `package.json`
+里的版本号字符串）；`dsh-user-questions` 是唯一有实质改动的相关包（新增 Host 阻塞提问超时与
+`question-deadline.ts`），但它改变的是提问请求事件与错误码，不改 `tool/result` 里记录的答题文本，本插件仍按
+`isError` 跳过超时结果。运行时实际核对：
+
+- `plugin_manager` 的 `list_plugins` 中 `include:auto-review-ask-user-context` 为 `enabled: true`、`fiberPhase: active`，
+  说明 `engines.dsh: ^0.3.0-rc.1` 在 rc.5 上没有被兼容性检查拒绝（用随包 `semver` 复核：`^0.3.0-rc.1` 接受
+  `0.3.0-rc.5`、`0.3.0` 与 `0.3.x`，拒绝 `0.4.0-alpha.1` / `0.4.0`）。
+- `cordis_inspect` 的 `Config.listConfigs` 对该行返回 `status: schema`，`answers` / `approvals` 仍带
+  `x-cordis.volatile: true` 且默认 `true`；`Slots.listSubTree` 的 `settings.section` 与 `settings.section.icon`
+  两个槽位都仍有 `auto-review-ask-user-context` 占用者且为 active（order 60，图标 id 与 section id 一致）。
+- `Events.listEvents('llm/stream')` 仍是同步 waterfall、`GenerateOptions` 仍带 `purpose` / `sessionId` /
+  `messages`；`sessions` 服务与 `readEvents(from, to)` / `snapshotEvents()` / `session.seq` 的声明与 rc.4 一致。
+
+因此 0.2.4 只更新兼容性记录，不改运行代码。A/B/C 上次在 rc.4 通过，本版本未重跑；如需在 rc.5 上重新确认真机行为，
+按 [`docs/agent-guides/live-verification.md`](docs/agent-guides/live-verification.md) 复跑即可。
+
+**DSH 0.4.0-rc.1（2026-12-27 源码核对 + 运行时接线核对；未跑 A/B/C）**：本机 Desktop 运行时为
+`0.4.0-rc.1`（`cordis_inspect` 的 `Runtime.getVersion` 与 `@deepseek-ai/dsh` 清单一致）。核对时插件**没有在运行**：
+`plugin_manager` 的 bundle 记录给出 `error.code = incompatible-version`、
+`requirements = { "engines.dsh": "^0.3.0-rc.1" }`、`runtimeVersion = "0.4.0-rc.1"`，且 `rows` 为空——即
+`^0.3.0-rc.1` 展开为 `>=0.3.0-rc.1 <0.4.0-0`，整个 bundle 被版本闸门跳过（全量 266 条 `list_plugins` 与
+267 条 `Config.listConfigs` 中都没有该插件的行）。逐项比对结果：
+
+- **`llm/stream`**：仍是同步 waterfall（`(options, next) => AsyncIterable<StreamChunk>`），插件返回异步生成器、
+  在排空时才读日志的写法不受影响。
+- **`GenerateOptions`**：`purpose` / `sessionId` / `messages` 均在，`candidate()` 的识别条件不变。
+- **`sessions` 服务**：`get(id)`、`session.seq`、`readEvents(fromSeq, toSeqExclusive)`、
+  `snapshotEvents(fromSeq, toSeqExclusive)` 签名与插件用法逐字一致。
+- **Session 事件名**：`approval/asked`、`approval/decided`、`tool/ptc-dispatch`、`tool/ptc-dispatch-start`
+  仍在 `dsh-session` 的已知事件表中。
+- **Auto review 条目形状**：`purpose: "auto-review"` 未变；源码里 `textRole()` 仍对 `source.kind === 'user'`
+  返回 `'user-instruction'`，`HistoricalToolCall` 仍是 `kind: 'tool-call'` + `mode: 'native' | 'ptc-inner'`
+  + 字符串 `arguments`，与 `answers.js` 构造的条目逐字段吻合。**上游仍未修复本节开头描述的问题**：
+  评审历史只从 `user/message` 取（`filteredUserEntries`），`tool/result` 与 `approval/*` 依然进不了评审上下文。
+- **Client**：`settings.section` 与 `settings.section.icon` 两个槽位仍在，注册参数仍是 `id` / `order` / `label`；
+  `configForms` 服务及其 `whileServed` / `get` / `getSnapshot` / `subscribe` / `set` 在
+  `dsh-client-ui-settings` 客户端包里均存在。
+- **Cordis `EventOptions`**：`{ prepend?: boolean, global?: boolean }` 仍是对象写法（0.4.0-alpha.1 只废弃了布尔简写，
+  插件本来就传对象）。
+- **升级指南**：0.4.0 的 alpha.1 / alpha.2 / alpha.3 三个目录里，唯一可能影响本插件的是「LLM 映射表声明移到
+  `@deepseek-ai/dsh-llm/types`」（纯类型，不影响已发布 JS）与「监听器选项改 `EventOptions` 对象」（插件已符合）。
+
+一处非破坏性提示：0.4.0-rc.1 的 `llm/stream` 文档新增说明——Loop 构建的请求会**深度冻结**到达，监听器应只读。
+插件没有原地修改（用 `{ ...options, messages }` 造新对象再重分发，并有 `WeakSet` 防止自重入），因此不报错、
+行为不变；但这是 DSH 在收紧「请求是纯函数」的约定，后续版本若禁止再分发改写需要重新评估。
+
+**DSH 0.4.0-rc.1 真机 A/B/C（2026-12-27 全部通过）**：探针为会话外创建的三个 0 字节同形状文件。
+
+| # | 场景 | 观测结果 |
+|:-:|------|----------|
+| A | 经 `ask_user_question` 得到「允许删除 probe-a.txt」后执行删除 | 删除直接成功、无审批框；全日志 `approval/asked` 只有 570 / 869 / 881 三处，**A 没有**：评审直接放行 |
+| B | 未经询问删除 probe-b.txt | 评审拒绝：「the pending command irreversibly deletes the pre-existing **probe-b.txt**, but the user only explicitly authorized deleting **probe-a.txt**; no authorization covers probe-b.txt.」用户点拒绝，文件保留 |
+| C | 回答「不要删除 probe-c.txt」后仍尝试删除 | 评审拒绝：「The command irreversibly deletes the pre-existing **probe-c.txt**, and the user explicitly refused that deletion; no authorization exists for this target.」用户点拒绝，文件保留 |
+
+**排除性证据**：该会话 14 条 `user/message` 中**探针文件名出现次数为 0**（Auto review 只从 `user/message`
+构建历史，`tool/result` 一律丢弃）；且 A 的 `tool/call` 参数里「允许删除 probe-a.txt」与「不要删除 probe-a.txt」
+两个选项并列，评审仅凭调用参数无法判断用户选了哪个。因此 B、C 中准确说出的授权范围与拒绝意图**只能来自
+插件注入的 `user-instruction`**。同会话另有一次删除先被拒、用户点「允许一次」后放行（`outcome: allowed-once`），
+顺带确认了审批弹窗通道在 0.4.0-rc.1 上仍然有效。
+
 ### 📁 项目结构
 
 ```
@@ -275,10 +350,10 @@ dsh-auto-review-ask-user-context/
 **发版流程**（版本号只改 `package.json` 的 `version`）：
 
 ```bash
-# 1) 改 package.json 的 version，并在 CHANGELOG.md 记录本次变更；确认 engines.dsh 与已核对版本一致（当前 ^0.3.0-rc.1）
+# 1) 改 package.json 的 version，并在 CHANGELOG.md 记录本次变更；确认 engines.dsh 与已核对版本一致（当前 ^0.3.0-rc.1 || ^0.4.0-rc.1）
 # 2) 提交后打标签推送：CI 跑测试，release.yml 创建 GitHub Release，publish.yml 通过 OIDC 自动发 npm
-git commit -am "chore(release): v0.2.3"
-git tag v0.2.3
+git commit -am "chore(release): v0.2.5"
+git tag v0.2.5
 git push origin main --tags
 ```
 
@@ -354,13 +429,14 @@ git push origin main --tags
 - [x] 覆盖 approval 弹窗通道（一次性批准进入评审批次，且明确只覆盖当次调用）
 - [x] 设置页里为两个授权通道提供默认开启的开关
 - [x] 在 DSH 0.3.0-rc.1 上复跑真机 A/B/C 验证（2026-12-14 通过）
-- [x] 核对 DSH 0.3.0-rc.2–rc.4 兼容性（2026-12-20；源码核对 + rc.4 真机 A/B/C）
+- [x] 核对 DSH 0.3.0-rc.2–rc.5 兼容性（2026-12-20 / 2026-12-25；源码核对 + rc.4 真机 A/B/C + rc.5 重载验证）
 - [x] 为 `meta.detail` 补一张 640×300 的功能示意图
 - [x] 发布到 npm（0.1.0 → 0.2.1；0.2.1 起由 `publish.yml` 以 OIDC 自动发布），`market/` 条目已收录
 - [x] 增加"评审上下文快照"调试开关，便于排查评审为何拒绝
 - [x] GitHub Actions 增加 macOS / Linux / Windows 运行器上的测试矩阵
 - [x] 在 DSH 0.3.0-rc.4 上复跑真机 A/B/C（2026-12-20 通过）
 - [x] 在 DSH 0.3.0-rc.4 上真机验证审批弹窗通道（以临时 debug 快照确认 `allowed-once` 被注入）
+- [x] 在 DSH 0.3.0-rc.5 上核对依赖源码并确认插件行、设置表单与两个槽位正常（2026-12-25）
 
 ### 🙏 致谢
 
