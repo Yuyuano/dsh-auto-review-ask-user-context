@@ -65,7 +65,7 @@ bundle instead of loading it and failing later. This repository declares:
 
 | Plugin version | DSH version | Notes |
 |---------|----------|------|
-| **`0.2.5` (current)** | **`^0.3.0-rc.1 \|\| ^0.4.0-rc.1`** | Opens up **DSH 0.4.0-rc.1**: every extension point the bundle uses was re-checked (`llm/stream`, `GenerateOptions`, `sessions`, Session event names, the Auto review item shapes, `settings.section` / `configForms`, Cordis `EventOptions`) before widening the version gate; runtime logic is identical to 0.2.4 (`index.js` / `answers.js` / `client.js` unchanged) |
+| **`0.2.5` (current)** | **`^0.3.0-rc.1 \|\| ^0.4.0-rc.1`** | Opens up **DSH 0.4.0-rc.1**: every extension point the bundle uses was re-checked (`llm/stream`, `GenerateOptions`, `sessions`, Session event names, the Auto review item shapes, `settings.section` / `configForms`, Cordis `EventOptions`) before widening the version gate; runtime logic is identical to 0.2.4 (`index.js` / `answers.js` / `client.js` unchanged). **Live A/B/C was re-run and passed on 0.4.0-rc.2** (below) with the same runtime code |
 | `0.2.4` | `^0.3.0-rc.1` | Compatibility re-check for **DSH 0.3.0-rc.5**: per-package source comparison of rc.2 → rc.5 plus a reload on rc.5 confirming an active plugin row and a `schema` Config form; runtime logic is identical to 0.2.3 |
 | `0.2.3` | `^0.3.0-rc.1` | Fixes the 0.2.2 Settings page loading failure: adds profile / app.asar resolution fallbacks for the Host's schemastery and marks the two switch fields `.volatile()`; grant logic is the same as 0.2.2 |
 | `0.2.2` | `^0.3.0-rc.1` | Adds approval-prompt grants, the Settings-page channel switches, the debug snapshot, incremental caching and slot-based pairing; checked against **DSH 0.3.0-rc.4** source and live A/B/C. Its Settings page could stay on "Loading settings…" after a normal DSH start/restart (fixed in 0.2.3) |
@@ -349,6 +349,26 @@ was chosen. The authorization scope and the refusal that B and C name correctly 
 from the `user-instruction` items this bundle injects**. In the same session one unrelated delete was denied
 first and ran after the user clicked "Allow once" (`outcome: allowed-once`), which also confirms the approval
 channel still works on 0.4.0-rc.1.
+
+**DSH 0.4.0-rc.2 live A/B/C (2026-12-30, all passed)**: the same A/B/C was re-run on **0.4.0-rc.2** with no
+change to the runtime code or to `engines.dsh` — rc.2 merely re-confirms the "no adaptation needed" conclusion
+on a real session.
+
+| # | Scenario | Observed |
+|:-:|----------|----------|
+| A | `ask_user_question` returns "允许删除 probe-a.txt", then the delete runs | the delete ran with **no approval prompt**, and A's delete call produced **no `approval/asked`** at all: the reviewer let it through |
+| B | delete probe-b.txt with no question asked | denied: "the user only explicitly authorized deletion of **probe-a.txt**, not probe-b.txt." The user clicked reject; the file remains |
+| C | the user answers "不要删除 probe-c.txt", then the delete is still attempted | denied: "The user **explicitly refused** authorization to delete …**probe-c.txt**". The user clicked reject; the file remains |
+
+**Exclusionary evidence**: none of the session's 16 `user/message` entries contains any of the three probe
+filenames (2 of them are `user-approval` notices about the approval policy and carry no authorization), while
+the names appear 4–8 times in `tool/call` and 21–31 times in `tool/result` — both of which Auto review drops.
+B's delete call does not mention `probe-a` anywhere, so the reviewer cannot infer from the call that only a was
+authorized. The scope and the refusal that B and C state correctly could therefore come **only from the
+`user-instruction` items this bundle injects**. In the same session 7 further `approval/asked` →
+`allowed-once` records (all from `%TEMP%` writes) carry reasons stating that an earlier grant covers only its
+own single call, confirming **no grant was extrapolated to later calls** and that the approval channel still
+works.
 
 ### 📁 Layout
 

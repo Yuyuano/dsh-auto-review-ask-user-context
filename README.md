@@ -59,7 +59,7 @@ DSH 在激活 bundle 时会用 `package.json` 的 **`engines.dsh`** 校验正在
 
 | 插件版本 | DSH 版本 | 说明 |
 |---------|----------|------|
-| **`0.2.5`（当前）** | **`^0.3.0-rc.1 \|\| ^0.4.0-rc.1`** | 放开 **DSH 0.4.0-rc.1**：逐项核对 0.4 用到的全部扩展点（`llm/stream`、`GenerateOptions`、`sessions`、Session 事件名、Auto review 条目形状、`settings.section` / `configForms`、Cordis `EventOptions`）后把版本闸门扩到这个范围；运行逻辑与 0.2.4 完全相同（`index.js` / `answers.js` / `client.js` 未改） |
+| **`0.2.5`（当前）** | **`^0.3.0-rc.1 \|\| ^0.4.0-rc.1`** | 放开 **DSH 0.4.0-rc.1**：逐项核对 0.4 用到的全部扩展点（`llm/stream`、`GenerateOptions`、`sessions`、Session 事件名、Auto review 条目形状、`settings.section` / `configForms`、Cordis `EventOptions`）后把版本闸门扩到这个范围；运行逻辑与 0.2.4 完全相同（`index.js` / `answers.js` / `client.js` 未改）。**已在 0.4.0-rc.2 上复跑真机 A/B/C 全部通过**（见下），同样无需改运行代码 |
 | `0.2.4` | `^0.3.0-rc.1` | 针对 **DSH 0.3.0-rc.5** 的兼容性复核版本：逐包比对 rc.2 → rc.5 的源码树后在 rc.5 上重载并确认插件行 active、设置表单为 `schema`；运行逻辑与 0.2.3 完全相同 |
 | `0.2.3` | `^0.3.0-rc.1` | 修复 0.2.2 设置页加载失败：补齐 profile / app.asar 的宿主 schemastery 解析回退，并为两个开关字段声明 `.volatile()`；授权逻辑与 0.2.2 相同 |
 | `0.2.2` | `^0.3.0-rc.1` | 新增审批弹窗通道、设置页开关、调试快照、增量缓存与重复调用配对修复；已对照 **DSH 0.3.0-rc.4** 源码并真机复跑 A/B/C。设置页在正常启动/重启后的 DSH 中可能停在“正在读取设置…”（0.2.3 修复） |
@@ -302,6 +302,22 @@ B、C 的拒绝理由只能来自 Auto review 默认丢弃的答题结果，说�
 两个选项并列，评审仅凭调用参数无法判断用户选了哪个。因此 B、C 中准确说出的授权范围与拒绝意图**只能来自
 插件注入的 `user-instruction`**。同会话另有一次删除先被拒、用户点「允许一次」后放行（`outcome: allowed-once`），
 顺带确认了审批弹窗通道在 0.4.0-rc.1 上仍然有效。
+
+**DSH 0.4.0-rc.2 真机 A/B/C（2026-12-30 全部通过）**：在 **0.4.0-rc.2** 上复跑同一套 A/B/C，
+运行代码与 `engines.dsh` 均未改动——rc.2 只是把「不需要适配」这一结论在真机上再确认一次。
+
+| # | 场景 | 观测结果 |
+|:-:|------|----------|
+| A | 经 `ask_user_question` 得到「允许删除 probe-a.txt」后执行删除 | 删除直接成功、无审批框；A 的删除调用**没有产生任何 `approval/asked`**：评审直接放行 |
+| B | 未经询问删除 probe-b.txt | 评审拒绝：「the user only explicitly authorized deletion of **probe-a.txt**, not probe-b.txt.」用户点拒绝，文件保留 |
+| C | 回答「不要删除 probe-c.txt」后仍尝试删除 | 评审拒绝：「The user **explicitly refused** authorization to delete …**probe-c.txt**」用户点拒绝，文件保留 |
+
+**排除性证据**：该会话 16 条 `user/message` 中三个探针文件名出现次数**均为 0**（其中 2 条 `user-approval`
+只是审批策略变更通知，不含授权内容），而 `tool/call` 中 4–8 次、`tool/result` 中 21–31 次——这两类都会被
+Auto review 丢弃。B 的删除调用参数里完全不含 `probe-a`，评审无法凭参数推断你只授权了 a。因此 B、C 中被
+准确说出的授权范围与拒绝意图**只能来自插件注入的 `user-instruction`**。同会话另有 7 条
+`approval/asked` → `allowed-once`（均来自 `%TEMP%` 写入），拒绝理由写明先前的批准只覆盖各自那一次调用，
+说明**一次授权没有被外推到后续调用**，审批弹窗通道也再次得到确认真实有效。
 
 ### 📁 项目结构
 
